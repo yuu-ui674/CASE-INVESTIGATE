@@ -3,6 +3,7 @@ const STORAGE_KEYS = {
   THEME: "shadow_os_theme",
   WALLET_XMR: "shadow_os_xmr",
   OWNED_TOOLS: "shadow_os_owned_tools",
+  ACTIVE_TOOLS: "shadow_os_active_tools",
   HARDWARE: "shadow_os_hardware",
   COMPLETED_QUESTS: "shadow_os_completed_quests"
 };
@@ -12,7 +13,8 @@ const APP_META = {
   terminal: { title: "💻 Terminal", name: "Terminal", icon: "💻" },
   darkweb: { title: "🧅 OnionMarket", name: "OnionMarket", icon: "🧅" },
   files: { title: "📁 Files", name: "Files", icon: "📁" },
-  settings: { title: "⚙️ Settings", name: "Settings", icon: "⚙️" }
+  settings: { title: "⚙️ Settings", name: "Settings", icon: "⚙️" },
+  taskmanager: { title: "📊 Activity Monitor", name: "Activity Monitor", icon: "📊" }
 };
 
 const desktopEl = document.getElementById("desktop");
@@ -121,6 +123,16 @@ function startTraceLoop() {
   }, 500);
 }
 
+/* --- Activity Monitor のリアルタイム更新ループ（1.5秒ごと） --- */
+function startMonitorLoop() {
+  setInterval(() => {
+    if (traceState.isGameOver) return;
+    if (openWindows.taskmanager && typeof refreshTaskManagerApp === "function") {
+      refreshTaskManagerApp();
+    }
+  }, 1500);
+}
+
 /* --- ゲームオーバー（逆探知100%到達） --- */
 function triggerGameOver() {
   if (traceState.isGameOver) return;
@@ -189,6 +201,9 @@ function getAppContentHtml(appId) {
   }
   if (appId === "darkweb") {
     return renderMarketApp();
+  }
+  if (appId === "taskmanager") {
+    return renderTaskManagerApp();
   }
   const meta = APP_META[appId];
   return `
@@ -277,6 +292,10 @@ function openApp(appId) {
 
   updateDockIndicators();
   focusWindow(appId);
+
+  if (appId !== "taskmanager" && typeof refreshTaskManagerApp === "function") {
+    refreshTaskManagerApp();
+  }
 }
 
 /* --- アプリを閉じる --- */
@@ -293,6 +312,10 @@ function closeApp(appId) {
     focusWindow(remaining[remaining.length - 1]);
   } else {
     activeAppEl.textContent = "Desktop";
+  }
+
+  if (appId !== "taskmanager" && typeof refreshTaskManagerApp === "function") {
+    refreshTaskManagerApp();
   }
 }
 
@@ -433,3 +456,4 @@ function resetWallpaper() {
 loadSavedSettings();
 initTraceUI();
 startTraceLoop();
+startMonitorLoop();
