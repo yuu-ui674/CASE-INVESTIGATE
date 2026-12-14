@@ -521,7 +521,8 @@ function submitQuestFile(questId, fileName) {
 /* --- Chatter画面全体のHTML生成 --- */
 function renderChatterApp() {
   initChatterIfNeeded();
-  const unreadCount = DM_REQUESTS.filter(d => d.unread).length;
+  const unlockedDms = getUnlockedDmRequests();
+  const unreadCount = unlockedDms.filter(d => d.unread).length;
   const impact = getPublicImpact();
   const downloadFiles = getLocalDownloadFiles();
 
@@ -608,7 +609,18 @@ function renderChatterApp() {
     `).join("");
     html += `</div>`;
   } else {
-    const dm = DM_REQUESTS[0];
+    const dm = unlockedDms.find(q => q.id === chatterState.selectedDmId) || unlockedDms[unlockedDms.length - 1];
+const threadTabsHtml = unlockedDms.length > 1
+  ? `
+    <div class="dm-thread-list">
+      ${unlockedDms.map(q => `
+        <button class="dm-thread-chip ${q.id === dm.id ? "active" : ""}" onclick="selectDmThread('${q.id}')">
+          ${q.clientName} ${q.unread ? "🔴" : ""}
+        </button>
+      `).join("")}
+    </div>
+  `
+  : "";
 
     let footerHtml = "";
     if (dm.status === "new") {
@@ -672,9 +684,12 @@ function renderChatterApp() {
     }
 
     html += `
+      ${threadTabsHtml}
+      <div class="dm-container">
+    html += `
       <div class="dm-container">
         <div class="dm-partner">
-          <div class="post-avatar">G</div>
+          <div class="post-avatar">${dm.clientName.slice(0, 1)}</div>
           <div>
             <div class="post-name">${dm.clientName}</div>
             <div class="post-handle">${dm.clientHandle} ・ 報酬: ${dm.reward} XMR</div>
