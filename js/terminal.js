@@ -230,6 +230,9 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 8, 0.1, 1500);
+      }
       pushTermLog(node.content);
     }
   },
@@ -246,6 +249,10 @@ const TERMINAL_COMMANDS = {
       if (ip === "localhost" || ip === "127.0.0.1") {
         pushTermLog("ローカルホスト (shadow-os) は自身の端末です。", "info");
         return;
+      }
+
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 22, 0.2, 2500);
       }
 
       const target = VIRTUAL_NETWORK[ip];
@@ -287,6 +294,10 @@ const TERMINAL_COMMANDS = {
       }
 
       target.locked = false;
+
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 42, 0.6, 3500);
+      }
 
       // 攻撃検知による初回トレース上昇（GhostProxy有効時は軽減）
       const traceGain = terminalState.proxyActive ? 4 : 10;
@@ -331,6 +342,10 @@ const TERMINAL_COMMANDS = {
 
       terminalState.host = ip;
       terminalState.cwd = target.home;
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 16, 0.3, 2500);
+      }
+
       const proxyNote = terminalState.proxyActive
         ? "🛡️ GhostProxy 有効中（逆探知速度を軽減しています）"
         : "⚠️ 警告: 接続中は逆探知 (TRACE) が上昇します！長居は危険です。";
@@ -368,6 +383,10 @@ const TERMINAL_COMMANDS = {
         content: node.content
       };
 
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 18, 0.3, 2500);
+      }
+
       pushTermLog(`⬇️ '${fileName}' をローカルの /home/user/downloads/ に回収しました！`, "success");
       if (typeof refreshFilesApp === "function") refreshFilesApp();
       if (typeof showToast === "function") {
@@ -397,6 +416,9 @@ const TERMINAL_COMMANDS = {
       terminalState.lastClearLogAt = now;
       if (typeof reduceTrace === "function") {
         reduceTrace(15);
+      }
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("terminal", 24, 0.3, 2000);
       }
       pushTermLog("🧹 アクセスログを改ざん・消去しました。(TRACE -15% / 次回使用まで 20秒)", "success");
     }
@@ -433,6 +455,10 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
+      if (typeof boostProcessLoad === "function") {
+        boostProcessLoad("scanner_pro", 35, 0.5, 3000);
+      }
+
       const target = VIRTUAL_NETWORK[ip];
       if (!target) {
         pushTermLog(`DeepScanning ${ip}...\n応答なし。対象ホストが見つかりません。`, "error");
@@ -460,6 +486,9 @@ const TERMINAL_COMMANDS = {
       const mode = (args[0] || "").toLowerCase();
       if (mode === "on") {
         terminalState.proxyActive = true;
+        if (typeof boostProcessLoad === "function") {
+          boostProcessLoad("ghost_proxy", 20, 0.3, 2500);
+        }
         pushTermLog("🛡️ GhostProxy を有効化しました（経由: Tokyo → Zurich → Reykjavik）。\n逆探知 (TRACE) の上昇速度を大幅に抑えます。", "success");
       } else if (mode === "off") {
         terminalState.proxyActive = false;
@@ -499,7 +528,6 @@ function executeTerminalCommand(rawInput) {
         typeof isToolRunning === "function" &&
         !isToolRunning(command.requiresTool)
       ) {
-        // 停止中ならメモリに空きがある限り自動起動して実行
         const booted = typeof startToolProcess === "function" && startToolProcess(command.requiresTool, true);
         if (booted) {
           pushTermLog(`[SYSTEM] ${cmdName}.bin プロセスを起動しました。`, "system");
@@ -599,7 +627,6 @@ function initTerminalEvents() {
     }
   };
 
-  // 黒画面の空きスペースをタップしたら入力欄へフォーカス
   if (screen) {
     screen.onclick = (e) => {
       if (window.getSelection().toString()) return;
