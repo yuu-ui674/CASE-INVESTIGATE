@@ -188,7 +188,7 @@ function renderChatterApp() {
           ${dm.status === "new"
             ? `<button class="btn btn-primary" style="width:100%;" onclick="acceptDmQuest('${dm.id}')">✅ この依頼を引き受ける（報酬 ${dm.reward} XMR）</button>`
             : `      <div class="dm-status-bar">
-        🕵️ 調査進行中 — Terminalを開いて <strong>scan ${mission.targetIp}</strong> で侵入開始
+        🕵️ 調査進行中 — Terminalを開いて <strong>scan ${dm.targetIp}</strong> で侵入開始
       </div>
       </div>
     `;
