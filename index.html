@@ -2,39 +2,68 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>SHADOW_OS v0.2</title>
-  <link rel="stylesheet" href="css/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SHADOW_OS</title>
+  <link rel="stylesheet" href="./css/style.css">
 </head>
-<body>
-  <header id="topbar">
-    <span class="logo">SHADOW_OS</span>
-    <div class="status">
-      <span>DAY: <strong id="stat-day">1</strong></span>
-      <span>COIN: <strong id="stat-coin">100</strong> XMR</span>
-      <span>RAM: <strong id="stat-ram">0 / 8</strong> GB</span>
-      <span>熱量(世論): <strong id="stat-buzz">0</strong></span>
+<body class="theme-dark">
+
+  <!-- 上部メニューバー -->
+  <header id="menubar">
+    <div class="menubar-left">
+      <span class="os-logo"> SHADOW_OS</span>
+      <span id="active-app-name" class="active-app">Desktop</span>
+    </div>
+    <div class="menubar-right">
+      <span class="status-pill vpn-on">🔒 VPN</span>
+      <span class="status-item">DAY <strong>1</strong></span>
+      <span class="status-item coin"><strong>100</strong> XMR</span>
+      <span id="clock" class="clock">00:00</span>
     </div>
   </header>
 
+  <!-- デスクトップ領域 -->
   <main id="desktop">
-    <div class="icons">
-      <button class="icon" onclick="openApp('sns')">🌐<br>Chatter<br><small>(SNS/DM)</small></button>
-      <button class="icon" onclick="openApp('terminal')">💻<br>Terminal</button>
-      <button class="icon" onclick="openApp('darkweb')">🧅<br>OnionMarket</button>
-    </div>
-
-    <div id="window" class="hidden">
-      <div class="window-header">
-        <span id="window-title">App</span>
-        <button onclick="closeApp()">✕</button>
+    <!-- アプリウィンドウ（共通） -->
+    <section id="app-window" class="window hidden">
+      <div id="window-header" class="window-header">
+        <div class="window-controls">
+          <button class="win-btn close" onclick="closeApp()" aria-label="閉じる"></button>
+          <button class="win-btn minimize" onclick="closeApp()" aria-label="最小化"></button>
+          <button class="win-btn maximize" onclick="toggleMaximize()" aria-label="最大化"></button>
+        </div>
+        <div id="window-title" class="window-title">Settings</div>
+        <div class="window-spacer"></div>
       </div>
-      <div id="window-body"></div>
-    </div>
+      <div id="window-body" class="window-body"></div>
+    </section>
   </main>
 
-  <script src="data/tools.js"></script>
-  <script src="data/scenarios.js"></script>
-  <script src="js/apps.js"></script>
-  <script src="js/main.js"></script>
+  <!-- 下部ドック -->
+  <nav id="dock">
+    <button class="dock-item" onclick="openApp('sns')" title="Chatter">
+      <span class="dock-icon">🌐</span>
+      <span class="dock-label">Chatter</span>
+    </button>
+    <button class="dock-item" onclick="openApp('terminal')" title="Terminal">
+      <span class="dock-icon">💻</span>
+      <span class="dock-label">Terminal</span>
+    </button>
+    <button class="dock-item" onclick="openApp('darkweb')" title="OnionMarket">
+      <span class="dock-icon">🧅</span>
+      <span class="dock-label">Onion</span>
+    </button>
+    <button class="dock-item" onclick="openApp('files')" title="Files">
+      <span class="dock-icon">📁</span>
+      <span class="dock-label">Files</span>
+    </button>
+    <div class="dock-divider"></div>
+    <button class="dock-item" onclick="openApp('settings')" title="Settings">
+      <span class="dock-icon">⚙️</span>
+      <span class="dock-label">Settings</span>
+    </button>
+  </nav>
+
+  <script src="./js/os.js"></script>
 </body>
 </html>
