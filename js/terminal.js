@@ -1,6 +1,7 @@
 const terminalState = {
   host: "localhost",
   cwd: "/home/user",
+  proxyActive: false,
   history: [],
   historyIndex: -1,
   logs: [
@@ -18,6 +19,12 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* --- コマンドが利用可能か（購入済みか）を判定 --- */
+function isCommandUnlocked(cmd) {
+  if (!cmd.requiresTool) return true;
+  return typeof hasTool === "function" && hasTool(cmd.requiresTool);
+}
+
 /* --- 現在のプロンプト文字列を取得 --- */
 function getPromptText() {
   const machine = VIRTUAL_NETWORK[terminalState.host];
@@ -25,7 +32,8 @@ function getPromptText() {
     ? "~" + terminalState.cwd.slice(machine.home.length)
     : terminalState.cwd;
   const symbol = terminalState.host === "localhost" ? "$" : "#";
-  return `${machine.user}@${machine.hostname}:${displayPath || "~"}${symbol}`;
+  const proxyTag = terminalState.proxyActive ? "[PROXY] " : "";
+  return `${proxyTag}${machine.user}@${machine.hostname}:${displayPath || "~"}${symbol}`;
 }
 
 /* --- パス解決（相対パス・絶対パス・..・~ に対応） --- */
@@ -83,11 +91,24 @@ const TERMINAL_COMMANDS = {
     usage: "help",
     desc: "使用可能なコマンドの一覧を表示",
     run() {
-      const lines = ["=== 利用可能なコマンド ==="];
-      for (const [name, cmd] of Object.entries(TERMINAL_COMMANDS)) {
-        lines.push(`  ${cmd.usage.padEnd(22, " ")} : ${cmd.desc}`);
+      const baseLines = ["=== 利用可能なコマンド ==="];
+      const toolLines = [];
+
+      for (const [, cmd] of Object.entries(TERMINAL_COMMANDS)) {
+        if (!isCommandUnlocked(cmd)) continue;
+        const line = `  ${cmd.usage.padEnd(22, " ")} : ${cmd.desc}`;
+        if (cmd.requiresTool) {
+          toolLines.push(line);
+        } else {
+          baseLines.push(line);
+        }
       }
-      pushTermLog(lines.join("\n"), "info");
+
+      if (toolLines.length > 0) {
+        baseLines.push("", "=== 導入済みツール (OnionMarket) ===", ...toolLines);
+      }
+
+      pushTermLog(baseLines.join("\n"), "info");
     }
   },
 
@@ -302,10 +323,10 @@ const TERMINAL_COMMANDS = {
       };
 
       pushTermLog(`⬇️ '${fileName}' をローカルの /home/user/downloads/ に回収しました！`, "success");
-      if (typeof refreshFilesApp === "function") refreshFilesApp();   // ← この1行を追加
+      if (typeof refreshFilesApp === "function") refreshFilesApp();
       if (typeof showToast === "function") {
         showToast(`📁 ${fileName} をダウンロードしました`);
-      } 
+      }
     }
   },
 
@@ -321,6 +342,60 @@ const TERMINAL_COMMANDS = {
       terminalState.host = "localhost";
       terminalState.cwd = VIRTUAL_NETWORK.localhost.home;
       pushTermLog(`${prevHost} から切断しました。ローカル環境に戻ります。`, "info");
+    }
+  },
+
+  /* --- OnionMarket購入で解禁されるツールコマンド --- */
+  deepscan: {
+    usage: "deepscan [IP]",
+    desc: "[PortScanner Pro] サーバーの内部構成・脆弱性詳細を解析",
+    requiresTool: "scanner_pro",
+    run(args) {
+      const ip = args[0];
+      if (!ip) {
+        pushTermLog("使い方: deepscan [IPアドレス]", "error");
+        return;
+      }
+      if (ip === "localhost" || ip === "127.0.0.1") {
+        pushTermLog("ローカルホストは詳細解析の対象外です。", "info");
+        return;
+      }
+
+      const target = VIRTUAL_NETWORK[ip];
+      if (!target) {
+        pushTermLog(`DeepScanning ${ip}...\n応答なし。対象ホストが見つかりません。`, "error");
+        return;
+      }
+
+      const topDirs = Object.keys(target.fs?.children || {}).map((d) => `/${d}`).join(", ") || "なし";
+      const report = [
+        `=== DEEP SCAN REPORT: ${ip} ===`,
+        `ホスト名     : ${target.hostname} (user: ${target.user})`,
+        `開放ポート   : ${target.ports.join(", ")}`,
+        `防御プロトコル: ${target.security}`,
+        `検出ルート階層: ${topDirs}`,
+        `認証状態     : ${target.locked ? "🔒 LOCKED（crackで突破可能）" : "🔓 UNLOCKED"}`
+      ].join("\n");
+      pushTermLog(report, "success");
+    }
+  },
+
+  proxy: {
+    usage: "proxy [on|off]",
+    desc: "[GhostProxy] 偽装中継プロキシのON/OFF切替",
+    requiresTool: "ghost_proxy",
+    run(args) {
+      const mode = (args[0] || "").toLowerCase();
+      if (mode === "on") {
+        terminalState.proxyActive = true;
+        pushTermLog("🛡️ GhostProxy を有効化しました（経由: Tokyo → Zurich → Reykjavik）。\n逆探知リスクを軽減します。", "success");
+      } else if (mode === "off") {
+        terminalState.proxyActive = false;
+        pushTermLog("GhostProxy を停止しました。直接接続モードに戻ります。", "info");
+      } else {
+        const status = terminalState.proxyActive ? "ON (多段中継中)" : "OFF (直接接続)";
+        pushTermLog(`GhostProxy 現在の状態: ${status}\n使い方: proxy on / proxy off`, "info");
+      }
     }
   }
 };
@@ -342,7 +417,7 @@ function executeTerminalCommand(rawInput) {
     const args = parts.slice(1);
 
     const command = TERMINAL_COMMANDS[cmdName];
-    if (command) {
+    if (command && isCommandUnlocked(command)) {
       command.run(args);
     } else {
       pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
