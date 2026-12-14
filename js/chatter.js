@@ -1,9 +1,42 @@
+const CHATTER_STORAGE_KEYS = {
+  COMPLETED_QUESTS: "shadow_os_completed_quests"
+};
+
 const chatterState = {
   activeTab: "timeline", // "timeline" | "dm"
   posts: [],
   initialized: false,
   attachPickerOpen: false
 };
+
+/* --- 完了済み依頼の保存・取得（XMR無限増殖防止） --- */
+function getCompletedQuestIds() {
+  try {
+    const saved = localStorage.getItem(CHATTER_STORAGE_KEYS.COMPLETED_QUESTS);
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function markQuestCompleted(questId) {
+  const completed = getCompletedQuestIds();
+  if (!completed.includes(questId)) {
+    completed.push(questId);
+    localStorage.setItem(CHATTER_STORAGE_KEYS.COMPLETED_QUESTS, JSON.stringify(completed));
+  }
+}
+
+function syncCompletedQuests() {
+  const completed = getCompletedQuestIds();
+  DM_REQUESTS.forEach((dm) => {
+    if (completed.includes(dm.id)) {
+      dm.status = "completed";
+      dm.unread = false;
+    }
+  });
+}
 
 /* --- HTMLエスケープ --- */
 function escapeChatterHtml(str) {
@@ -42,12 +75,12 @@ function generateRandomPost() {
   };
 }
 
-/* --- 初回起動時にタイムラインを構築 --- */
+/* --- 初回起動時にタイムラインと依頼状態を構築 --- */
 function initChatterIfNeeded() {
+  syncCompletedQuests();
   if (chatterState.initialized) return;
   chatterState.initialized = true;
 
-  // ランダム投稿4件 ＋ ストーリー投稿を混ぜて配置
   const randoms = [
     generateRandomPost(),
     generateRandomPost(),
@@ -84,12 +117,10 @@ function switchChatterTab(tab) {
 
 /* --- テキスト内のIPアドレスや@IDをタップコピー可能に変換 --- */
 function formatPostText(text) {
-  // IPアドレスの変換
   let formatted = text.replace(
     /\b(\d{1,3}(?:\.\d{1,3}){3})\b/g,
     `<button class="copy-chip ip" onclick="copyToClipboard('$1')" title="タップしてIPをコピー">📍 $1</button>`
   );
-  // @ユーザーIDの変換
   formatted = formatted.replace(
     /(@[a-zA-Z0-9_]+)/g,
     `<button class="copy-chip handle" onclick="copyToClipboard('$1')" title="タップしてIDをコピー">$1</button>`
@@ -181,6 +212,7 @@ function submitQuestFile(questId, fileName) {
 
   if (fileName === quest.targetFile) {
     quest.status = "completed";
+    markQuestCompleted(quest.id);
     const newBalance = addWalletXmr(quest.reward);
     quest.messages.push({
       from: "client",
