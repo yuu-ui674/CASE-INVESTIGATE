@@ -254,9 +254,16 @@ const TERMINAL_COMMANDS = {
       }
 
       target.locked = false;
+
+      // 攻撃検知による初回トレース上昇（GhostProxy有効時は軽減）
+      const traceGain = terminalState.proxyActive ? 5 : 15;
+      if (typeof addTrace === "function") {
+        addTrace(traceGain);
+      }
+
       const log = [
         `[${ip}] 脆弱性 (${target.security}) を攻撃中...`,
-        `認証バイパスに成功！ root 権限を取得しました。`,
+        `認証バイパスに成功！ root 権限を取得しました。(TRACE +${traceGain}%)`,
         `→ 'connect ${ip}' でサーバーに侵入できます。`
       ].join("\n");
       pushTermLog(log, "success");
@@ -291,7 +298,13 @@ const TERMINAL_COMMANDS = {
 
       terminalState.host = ip;
       terminalState.cwd = target.home;
-      pushTermLog(`✅ ${ip} (${target.hostname}) に侵入しました。\n'ls' や 'cd' で内部を探索してください。切断するには 'exit' を入力します。`, "success");
+      const proxyNote = terminalState.proxyActive
+        ? "🛡️ GhostProxy 有効中（逆探知速度を軽減しています）"
+        : "⚠️ 警告: 接続中は逆探知 (TRACE) が上昇します！長居は危険です。";
+      pushTermLog(
+        `✅ ${ip} (${target.hostname}) に侵入しました。\n${proxyNote}\n'clearlog' で痕跡を消去、'exit' で切断できます。`,
+        "success"
+      );
     }
   },
 
@@ -330,6 +343,21 @@ const TERMINAL_COMMANDS = {
     }
   },
 
+  clearlog: {
+    usage: "clearlog",
+    desc: "アクセスログを消去して逆探知 (TRACE) を軽減",
+    run() {
+      if (typeof traceState === "undefined" || traceState.level <= 0) {
+        pushTermLog("消去すべきアクセス痕跡はありません (TRACE 0%)。", "info");
+        return;
+      }
+      if (typeof reduceTrace === "function") {
+        reduceTrace(25);
+      }
+      pushTermLog("🧹 アクセスログを改ざん・消去しました。逆探知率 (TRACE) が低下しました。", "success");
+    }
+  },
+
   exit: {
     usage: "exit",
     desc: "リモートサーバーから切断して自分のPCに戻る",
@@ -341,7 +369,7 @@ const TERMINAL_COMMANDS = {
       const prevHost = terminalState.host;
       terminalState.host = "localhost";
       terminalState.cwd = VIRTUAL_NETWORK.localhost.home;
-      pushTermLog(`${prevHost} から切断しました。ローカル環境に戻ります。`, "info");
+      pushTermLog(`${prevHost} から切断しました。ローカル環境に戻ります（TRACE 冷却中...）。`, "info");
     }
   },
 
@@ -388,7 +416,7 @@ const TERMINAL_COMMANDS = {
       const mode = (args[0] || "").toLowerCase();
       if (mode === "on") {
         terminalState.proxyActive = true;
-        pushTermLog("🛡️ GhostProxy を有効化しました（経由: Tokyo → Zurich → Reykjavik）。\n逆探知リスクを軽減します。", "success");
+        pushTermLog("🛡️ GhostProxy を有効化しました（経由: Tokyo → Zurich → Reykjavik）。\n逆探知 (TRACE) の上昇速度を大幅に抑えます。", "success");
       } else if (mode === "off") {
         terminalState.proxyActive = false;
         pushTermLog("GhostProxy を停止しました。直接接続モードに戻ります。", "info");
@@ -402,6 +430,8 @@ const TERMINAL_COMMANDS = {
 
 /* --- コマンド実行処理 --- */
 function executeTerminalCommand(rawInput) {
+  if (typeof traceState !== "undefined" && traceState.isGameOver) return;
+
   const trimmed = rawInput.trim();
   const isRemote = terminalState.host !== "localhost";
   const prompt = getPromptText();
