@@ -81,6 +81,45 @@ function syncCompletedQuests() {
   });
 }
 
+/* --- 解放済みのDM一覧を取得 --- */
+function getUnlockedDmRequests() {
+  syncCompletedQuests();
+  return DM_REQUESTS.filter((dm) => {
+    if (!dm.unlockAfter) return true;
+    const prev = DM_REQUESTS.find((q) => q.id === dm.unlockAfter);
+    return prev && (prev.status === "completed" || prev.status === "leaked");
+  });
+}
+
+/* --- 表示するDMスレッドを切り替え --- */
+function selectDmThread(questId) {
+  chatterState.selectedDmId = questId;
+  chatterState.attachPickerOpen = false;
+  const target = DM_REQUESTS.find((q) => q.id === questId);
+  if (target) target.unread = false;
+  openApp("sns");
+}
+
+/* --- 案件決着時の次チャプター解放＆エンディング判定 --- */
+function checkChapterProgressAndEnding(finishedQuestId) {
+  const nextQuest = DM_REQUESTS.find((q) => q.unlockAfter === finishedQuestId);
+  if (nextQuest) {
+    nextQuest.unread = true;
+    setTimeout(() => {
+      showToast(`📩 ${nextQuest.clientName} から新しいDMが届きました！`);
+    }, 1200);
+    return;
+  }
+
+  // 全案件が決着済みならマルチエンディングを発動
+  const allResolved = DM_REQUESTS.every((q) => q.status === "completed" || q.status === "leaked");
+  if (allResolved && typeof triggerEnding === "function") {
+    setTimeout(() => {
+      triggerEnding();
+    }, 1500);
+  }
+}
+
 /* --- HTMLエスケープ --- */
 function escapeChatterHtml(str) {
   return String(str)
