@@ -2,6 +2,7 @@ const terminalState = {
   host: "localhost",
   cwd: "/home/user",
   proxyActive: false,
+  lastClearLogAt: 0,
   history: [],
   historyIndex: -1,
   logs: [
@@ -256,7 +257,7 @@ const TERMINAL_COMMANDS = {
       target.locked = false;
 
       // 攻撃検知による初回トレース上昇（GhostProxy有効時は軽減）
-      const traceGain = terminalState.proxyActive ? 5 : 15;
+      const traceGain = terminalState.proxyActive ? 4 : 10;
       if (typeof addTrace === "function") {
         addTrace(traceGain);
       }
@@ -345,16 +346,27 @@ const TERMINAL_COMMANDS = {
 
   clearlog: {
     usage: "clearlog",
-    desc: "アクセスログを消去して逆探知 (TRACE) を軽減",
+    desc: "アクセスログを消去して逆探知 (TRACE) を15%軽減（CT: 20秒）",
     run() {
       if (typeof traceState === "undefined" || traceState.level <= 0) {
         pushTermLog("消去すべきアクセス痕跡はありません (TRACE 0%)。", "info");
         return;
       }
-      if (typeof reduceTrace === "function") {
-        reduceTrace(25);
+
+      const now = Date.now();
+      const cooldownMs = 20000;
+      const elapsed = now - terminalState.lastClearLogAt;
+      if (elapsed < cooldownMs) {
+        const remainSec = Math.ceil((cooldownMs - elapsed) / 1000);
+        pushTermLog(`clearlog: ログ監視プロセスがロック中です（あと ${remainSec} 秒待機）`, "error");
+        return;
       }
-      pushTermLog("🧹 アクセスログを改ざん・消去しました。逆探知率 (TRACE) が低下しました。", "success");
+
+      terminalState.lastClearLogAt = now;
+      if (typeof reduceTrace === "function") {
+        reduceTrace(15);
+      }
+      pushTermLog("🧹 アクセスログを改ざん・消去しました。(TRACE -15% / 次回使用まで 20秒)", "success");
     }
   },
 
