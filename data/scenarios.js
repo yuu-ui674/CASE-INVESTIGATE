@@ -62,4 +62,85 @@ const DM_REQUESTS = [
       }
     ]
   }
+          text: "流出ファイルのハッシュ検証が完了。シリウスAI研究所の内部署名と完全一致。同社株価が時間外取引で急落しています。"
+      }
+    ]
+  }, // ← quest_01 の末尾にカンマ「,」を付けて以下を追記
+
+  {
+    id: "quest_02",
+    unlockAfter: "quest_01",
+    clientName: "Cipher Broker",
+    clientHandle: "@cipher_x",
+    unread: true,
+    status: "new",
+    messages: [
+      {
+        from: "client",
+        text: "シリウスAIの件、裏界隈で話題になっているぞ。あんたの手腕を見込んで次の仕事だ。"
+      },
+      {
+        from: "client",
+        text: "シリウスの中枢ゲートウェイ（10.88.12.50）に侵入し、スポンサーの極秘ログ『puppet_master_log.dat』を抜いてくれ。\n※上位サーバーは関連データの[認証ハッシュ]を crack コマンドに添えないと突破できないぞ。"
+      }
+    ],
+    targetHandle: "@sirius_ai",
+    targetIp: "10.88.12.50",
+    targetFile: "puppet_master_log.dat",
+    reward: 300,
+    leakImpact: 35,
+    leakBuzzPosts: [
+      {
+        user: "裏社会ニュース速報",
+        handle: "@underground_news",
+        verified: true,
+        text: "【独自】シリウスAIの背後に謎の巨大シンジケート『VOID』の存在が浮上！流出した内部ログの認証ハッシュも本物と確認。 #VOIDの闇"
+      },
+      {
+        user: "調査報道記者K",
+        handle: "@press_k_tokyo",
+        verified: true,
+        text: "このログに記載された中継IPと送金記録…政界のトップまで繋がっている可能性がある。続報を追います。 #VOIDの闇"
+      }
+    ]
+  },
+
+  {
+    id: "quest_03",
+    unlockAfter: "quest_02",
+    clientName: "Architect [VOID]",
+    clientHandle: "@void_architect",
+    unread: true,
+    status: "new",
+    messages: [
+      {
+        from: "client",
+        text: "よくここまで辿り着いたな、ハッカー。我々が『VOID』だ。"
+      },
+      {
+        from: "client",
+        text: "最後のテストだ。我々の最深部サーバー（203.0.113.99）から『syndicate_ledger.dat』を取り出し、我々に納品して仲間になるか…それとも世間に晒すか。お前の選択を見せろ。"
+      }
+    ],
+    targetHandle: "@void_architect",
+    targetIp: "203.0.113.99",
+    targetFile: "syndicate_ledger.dat",
+    reward: 600,
+    leakImpact: 40,
+    leakBuzzPosts: [
+      {
+        user: "裏社会ニュース速報",
+        handle: "@underground_news",
+        verified: true,
+        text: "【緊急速報】匿名組織『VOID』のマスター台帳が完全流出！政財界の不正記録が世界中に公開され、各地で大規模デモが発生中！！ #VOID崩壊"
+      },
+      {
+        user: "ネオ東京市民A",
+        handle: "@citizen_neo99",
+        verified: false,
+        text: "時代が変わったぞ！！隠されてた真実が全部暴かれた！！ #VOID崩壊"
+      }
+    ]
+  }
+];
 ];
