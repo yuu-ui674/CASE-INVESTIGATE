@@ -101,7 +101,7 @@ const TERMINAL_COMMANDS = {
 
         if (cmd.requiresTool) {
           const running = typeof isToolRunning === "function" && isToolRunning(cmd.requiresTool);
-          const statusTag = running ? "[稼働中]" : "[停止中]";
+          const statusTag = running ? "[実行中]" : "[待機中]";
           toolLines.push(`  ${cmd.usage.padEnd(22, " ")} : ${statusTag} ${cmd.desc}`);
         } else {
           baseLines.push(`  ${cmd.usage.padEnd(22, " ")} : ${cmd.desc}`);
@@ -109,7 +109,7 @@ const TERMINAL_COMMANDS = {
       }
 
       if (toolLines.length > 0) {
-        baseLines.push("", "=== 導入済みツール (taskmanager で起動/停止) ===", ...toolLines);
+        baseLines.push("", "=== 導入済みプログラム (/home/user/bin) ===", ...toolLines);
       }
 
       pushTermLog(baseLines.join("\n"), "info");
@@ -118,7 +118,7 @@ const TERMINAL_COMMANDS = {
 
   taskmanager: {
     usage: "taskmanager",
-    desc: "Activity Monitor（CPU/RAM監視・ツール起動管理）を開く",
+    desc: "Activity Monitor（CPU/メモリ監視・プロセス管理）を開く",
     run() {
       if (typeof openApp === "function") {
         openApp("taskmanager");
@@ -156,6 +156,9 @@ const TERMINAL_COMMANDS = {
     usage: "ls [パス]",
     desc: "ディレクトリ内のファイル・フォルダ一覧を表示",
     run(args) {
+      if (terminalState.host === "localhost" && typeof syncInstalledToolsToFs === "function") {
+        syncInstalledToolsToFs();
+      }
       const targetPath = args[0] ? resolvePath(args[0]) : terminalState.cwd;
       const node = getNode(terminalState.host, targetPath);
 
@@ -185,6 +188,9 @@ const TERMINAL_COMMANDS = {
     usage: "cd [パス]",
     desc: "ディレクトリを移動（.. で1つ上、~ でホームへ）",
     run(args) {
+      if (terminalState.host === "localhost" && typeof syncInstalledToolsToFs === "function") {
+        syncInstalledToolsToFs();
+      }
       const targetPath = resolvePath(args[0] || "~");
       const node = getNode(terminalState.host, targetPath);
 
@@ -208,6 +214,9 @@ const TERMINAL_COMMANDS = {
       if (!args[0]) {
         pushTermLog("使い方: cat [ファイル名]", "error");
         return;
+      }
+      if (terminalState.host === "localhost" && typeof syncInstalledToolsToFs === "function") {
+        syncInstalledToolsToFs();
       }
       const targetPath = resolvePath(args[0]);
       const node = getNode(terminalState.host, targetPath);
@@ -408,7 +417,7 @@ const TERMINAL_COMMANDS = {
     }
   },
 
-  /* --- OnionMarket購入＆Activity Monitor起動で使えるツールコマンド --- */
+  /* --- 導入済みツールコマンド --- */
   deepscan: {
     usage: "deepscan [IP]",
     desc: "[PortScanner Pro] サーバーの内部構成・脆弱性詳細を解析",
@@ -490,10 +499,17 @@ function executeTerminalCommand(rawInput) {
         typeof isToolRunning === "function" &&
         !isToolRunning(command.requiresTool)
       ) {
-        pushTermLog(
-          `⚠️ ${cmdName}: ツールプロセスが停止中です（RAM節約中）。\n'taskmanager' を実行してプロセスを起動してください。`,
-          "error"
-        );
+        // 停止中ならメモリに空きがある限り自動起動して実行
+        const booted = typeof startToolProcess === "function" && startToolProcess(command.requiresTool, true);
+        if (booted) {
+          pushTermLog(`[SYSTEM] ${cmdName}.bin プロセスを起動しました。`, "system");
+          command.run(args);
+        } else {
+          pushTermLog(
+            `⚠️ ${cmdName}: メモリ不足のためプロセスを起動できません。\n'taskmanager' を実行して不要なプロセスを終了してください。`,
+            "error"
+          );
+        }
       } else {
         command.run(args);
       }
