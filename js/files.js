@@ -1,3 +1,6 @@
+const DOWNLOADS_STORAGE_KEY = "shadow_os_downloads";
+let downloadsHydrated = false;
+
 const filesState = {
   cwd: "/home/user/downloads",
   selectedPath: null,
@@ -14,8 +17,46 @@ function escapeFilesHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* --- /home/user/downloads の保存＆復元（リロード消滅防止） --- */
+function saveLocalDownloadsToStorage() {
+  if (typeof getNode !== "function") return;
+  const dlNode = getNode("localhost", "/home/user/downloads");
+  if (!dlNode || dlNode.type !== "dir") return;
+
+  try {
+    localStorage.setItem(DOWNLOADS_STORAGE_KEY, JSON.stringify(dlNode.children));
+  } catch (e) {
+    // ストレージ容量超過時は無視
+  }
+}
+
+function ensureLocalDownloadsLoaded() {
+  if (downloadsHydrated) return;
+  if (typeof getNode !== "function") return;
+
+  const dlNode = getNode("localhost", "/home/user/downloads");
+  if (!dlNode || dlNode.type !== "dir") return;
+
+  downloadsHydrated = true;
+  try {
+    const saved = localStorage.getItem(DOWNLOADS_STORAGE_KEY);
+    if (!saved) return;
+    const parsed = JSON.parse(saved);
+    if (parsed && typeof parsed === "object") {
+      for (const [name, node] of Object.entries(parsed)) {
+        if (node && node.type === "file") {
+          dlNode.children[name] = node;
+        }
+      }
+    }
+  } catch (e) {
+    // 破損データ時は無視
+  }
+}
+
 /* --- 購入済みツールを /home/user/bin に同期 --- */
 function syncInstalledToolsToFs() {
+  ensureLocalDownloadsLoaded();
   if (typeof getNode !== "function" || typeof getOwnedTools !== "function") return;
   const userHome = getNode("localhost", "/home/user");
   if (!userHome || userHome.type !== "dir") return;
@@ -136,6 +177,9 @@ function deleteSelectedFile() {
   const parentNode = getNode("localhost", parentPath);
   if (parentNode && parentNode.type === "dir" && parentNode.children[fileName]) {
     delete parentNode.children[fileName];
+    if (parentPath === "/home/user/downloads") {
+      saveLocalDownloadsToStorage();
+    }
     filesState.selectedPath = null;
     refreshFilesApp();
 
@@ -145,8 +189,9 @@ function deleteSelectedFile() {
   }
 }
 
-/* --- Downloads内のファイル名一覧を取得（DM添付機能でも利用） --- */
+/* --- Downloads内のファイル名一覧を取得（DM・ポスト添付機能でも利用） --- */
 function getDownloadedFileNames() {
+  ensureLocalDownloadsLoaded();
   const dlNode = getNode("localhost", "/home/user/downloads");
   if (!dlNode || dlNode.type !== "dir") return [];
   return Object.entries(dlNode.children)
@@ -302,3 +347,6 @@ function renderFilesApp() {
     </div>
   `;
 }
+
+// スクリプト読込時に即座に復元を試みる
+ensureLocalDownloadsLoaded();
