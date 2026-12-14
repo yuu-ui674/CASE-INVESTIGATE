@@ -686,8 +686,6 @@ const threadTabsHtml = unlockedDms.length > 1
     html += `
       ${threadTabsHtml}
       <div class="dm-container">
-    html += `
-      <div class="dm-container">
         <div class="dm-partner">
           <div class="post-avatar">${dm.clientName.slice(0, 1)}</div>
           <div>
