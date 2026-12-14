@@ -1,40 +1,11 @@
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
-body { background: #0d1117; color: #c9d1d9; height: 100vh; overflow: hidden; }
-
-#topbar {
-  display: flex; justify-content: space-between; align-items: center;
-  background: #161b22; border-bottom: 1px solid #30363d; padding: 10px 20px;
+/* SNSアプリ用スタイル */
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid #30363d; padding-bottom: 8px; }
+.tab-btn {
+  background: #21262d; color: #c9d1d9; border: 1px solid #30363d;
+  padding: 6px 14px; border-radius: 4px; cursor: pointer;
 }
-.logo { color: #58a6ff; font-weight: bold; }
-.status span { margin-left: 20px; }
-#stat-coin { color: #3fb950; }
-
-#desktop { position: relative; height: calc(100vh - 42px); padding: 20px; }
-.icons { display: flex; flex-direction: column; gap: 16px; width: 90px; }
-.icon {
-  background: transparent; border: 1px solid transparent; color: #c9d1d9;
-  padding: 10px; border-radius: 6px; cursor: pointer; font-size: 14px;
-}
-.icon:hover { background: rgba(88, 166, 255, 0.15); border-color: #58a6ff; }
-
-#window {
-  position: absolute; top: 40px; left: 140px; width: 620px; max-width: 90vw;
-  background: #161b22; border: 1px solid #30363d; border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.6);
-}
-.hidden { display: none; }
-.window-header {
-  display: flex; justify-content: space-between; align-items: center;
-  background: #21262d; padding: 8px 14px; border-bottom: 1px solid #30363d;
-}
-.window-header button { background: none; border: none; color: #f85149; cursor: pointer; font-size: 16px; }
-#window-body { padding: 16px; max-height: 70vh; overflow-y: auto; line-height: 1.6; }
-
-.card { background: #0d1117; border: 1px solid #30363d; padding: 12px; margin-bottom: 10px; border-radius: 6px; }
-button.action {
-  background: #238636; color: #fff; border: none; padding: 6px 12px;
-  border-radius: 4px; cursor: pointer; margin-top: 8px;
-}
-button.action:disabled { background: #30363d; cursor: not-allowed; }
-#term-log { background: #010409; padding: 10px; height: 220px; overflow-y: auto; margin-bottom: 8px; font-size: 13px; }
-#term-input { width: 100%; background: #0d1117; border: 1px solid #30363d; color: #58a6ff; padding: 8px; }
+.tab-btn.active { background: #1f6feb; border-color: #58a6ff; color: #fff; }
+.post-user { color: #58a6ff; font-weight: bold; }
+.post-handle { color: #8b949e; font-size: 12px; }
+.leak-box { border: 1px dashed #f85149; background: rgba(248, 81, 73, 0.08); padding: 10px; margin-top: 10px; border-radius: 6px; }
+button.danger { background: #da3633; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-top: 8px; margin-left: 6px; }
