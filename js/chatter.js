@@ -358,6 +358,7 @@ function submitChatterPost() {
 
   if (matchedQuest && matchedQuest.status !== "completed") {
     matchedQuest.status = "leaked";
+    checkChapterProgressAndEnding(matchedQuest.id);
     matchedQuest.unread = true;
     matchedQuest.messages.push({
       from: "client",
@@ -497,6 +498,7 @@ function submitQuestFile(questId, fileName) {
   if (fileName === quest.targetFile) {
     quest.status = "completed";
     markQuestCompleted(quest.id);
+    checkChapterProgressAndEnding(quest.id);
     const newBalance = addWalletXmr(quest.reward);
     quest.messages.push({
       from: "client",
