@@ -81,19 +81,7 @@ function getAppContentHtml(appId) {
     return renderFilesApp();
   }
   if (appId === "darkweb") {
-    return `
-      <div class="setting-section" style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <h3 style="margin-bottom:2px;">🕶️ Anonymous Wallet</h3>
-          <p class="setting-desc" style="margin-bottom:0;">暗号通貨 Monero 残高</p>
-        </div>
-        <div style="font-size:20px; font-weight:700; color:#34d399;">${getWalletXmr()} XMR</div>
-      </div>
-      <div class="placeholder-box">
-        <div class="big-icon">🧅</div>
-        <p><strong>OnionMarket</strong> のショップ機能は次のステップで実装します。</p>
-      </div>
-    `;
+    return renderMarketApp();
   }
   const meta = APP_META[appId];
   return `
