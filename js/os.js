@@ -7,7 +7,8 @@ const STORAGE_KEYS = {
   HARDWARE: "shadow_os_hardware",
   COMPLETED_QUESTS: "shadow_os_completed_quests",
   LEAKED_FILES: "shadow_os_leaked_files",
-  PUBLIC_IMPACT: "shadow_os_public_impact"
+  PUBLIC_IMPACT: "shadow_os_public_impact",
+  DOWNLOADS: "shadow_os_downloads"
 };
 
 const APP_META = {
@@ -53,7 +54,7 @@ function addWalletXmr(amount) {
 /* --- 全セーブデータ初期化（最初からやり直す） --- */
 function resetAllSaveData(askConfirm = true) {
   if (askConfirm) {
-    const ok = confirm("XMR残高・購入ツール・依頼や世論の進行状況をすべて初期化して最初からやり直しますか？");
+    const ok = confirm("XMR残高・購入ツール・ダウンロードファイル・依頼の進行状況をすべて初期化して最初からやり直しますか？");
     if (!ok) return;
   }
 
@@ -432,7 +433,7 @@ function renderSettingsApp() {
 
     <div class="setting-section">
       <h3>🗑️ セーブデータ管理</h3>
-      <p class="setting-desc">XMR残高・購入済みツール・依頼や世論の進行状況などをすべてリセットします。</p>
+      <p class="setting-desc">XMR残高・購入済みツール・ダウンロードファイル・依頼の進行状況をすべてリセットします。</p>
       <div class="btn-row">
         <button class="btn btn-danger" onclick="resetAllSaveData(true)">
           🔄 最初からやり直す（全データ初期化）
