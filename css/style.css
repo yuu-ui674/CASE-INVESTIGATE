@@ -1522,3 +1522,174 @@ body.theme-light .files-preview {
   border-color: rgba(255, 59, 48, 0.4);
   color: #ff5f56;
 }
+
+/* =========================================================
+   ウィンドウ自由リサイズハンドル
+   ========================================================= */
+.window {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 48px);
+}
+
+.win-resize-handle {
+  position: absolute;
+  z-index: 20;
+  touch-action: none;
+}
+
+.window.maximized .win-resize-handle {
+  display: none;
+}
+
+/* 右端 */
+.win-resize-e {
+  top: 40px;
+  right: 0;
+  bottom: 18px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+/* 下端 */
+.win-resize-s {
+  left: 16px;
+  right: 18px;
+  bottom: 0;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+/* 右下角（スマホでも掴みやすいサイズ） */
+.win-resize-se {
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+}
+
+.win-resize-se::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(148, 163, 184, 0.55);
+  border-bottom: 2px solid rgba(148, 163, 184, 0.55);
+  border-bottom-right-radius: 2px;
+  pointer-events: none;
+}
+
+/* =========================================================
+   Chatter: スクロール連動タブバー（上スクロールで出現）
+   ========================================================= */
+.window.app-sns .sns-header {
+  position: sticky;
+  top: -16px;
+  z-index: 10;
+  margin: -16px -16px 12px -16px;
+  padding: 12px 16px;
+  background: var(--glass-header);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--glass-border);
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.window.app-sns .sns-header.sns-header-hidden {
+  transform: translateY(-105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* =========================================================
+   Chatter: 通常ポスト投稿ボックス＆添付表示
+   ========================================================= */
+.post-composer {
+  background: var(--card-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer-textarea {
+  width: 100%;
+  resize: none;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.composer-textarea::placeholder {
+  color: var(--text-sub);
+}
+
+.composer-attach-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.1);
+  border: 1px dashed rgba(128, 128, 128, 0.3);
+}
+
+.composer-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.composer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-trend-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 159, 10, 0.16);
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+body.theme-light .composer-trend-pill {
+  color: #d97706;
+}
+
+.post-attachment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  font-family: "SF Mono", "Menlo", "Consolas", monospace;
+  font-size: 11.5px;
+}
+
+.post-hash-badge {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  font-weight: 700;
+}
