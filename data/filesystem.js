@@ -97,19 +97,7 @@ const VIRTUAL_NETWORK = {
         }
       }
     }
-  }
-          secret: {
-          type: "dir",
-          children: {
-            "sirius_project_x.dat": {
-              type: "file",
-              content: "=== TOP SECRET: PROJECT SIRIUS-X ===\n[分類] 社外秘 / 持ち出し厳禁\n[概要] 市民のSNS投稿を自動監視・誘導する次世代AIアルゴリズムの設計データ。\n[認証ハッシュ] 9F8A-22C1-SIRIUS-004\n===================================="
-            }
-          }
-        }
-      }
-    }
-  }, // ← ここにカンマ「,」を付けて、以下を追記
+  }, 
 
   "10.88.12.50": {
     hostname: "sirius-core-gw",
@@ -183,5 +171,4 @@ const VIRTUAL_NETWORK = {
       }
     }
   }
-};
 };
