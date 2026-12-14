@@ -14,7 +14,6 @@ const APP_META = {
 const desktopEl = document.getElementById("desktop");
 const activeAppEl = document.getElementById("active-app-name");
 
-// 開いているウィンドウをアプリIDごとに管理
 const openWindows = {};
 let topZIndex = 20;
 
@@ -55,6 +54,9 @@ function getAppContentHtml(appId) {
   if (appId === "sns") {
     return renderChatterApp();
   }
+  if (appId === "terminal") {
+    return renderTerminalApp();
+  }
   const meta = APP_META[appId];
   return `
     <div class="placeholder-box">
@@ -93,19 +95,21 @@ function openApp(appId) {
   const meta = APP_META[appId];
   if (!meta) return;
 
-  // すでに開いている場合は中身を更新して最前面へ
+  // すでに開いている場合
   if (openWindows[appId]) {
-    const body = openWindows[appId].querySelector(".window-body");
-    body.innerHTML = getAppContentHtml(appId);
-    if (appId === "settings") bindWallpaperInput();
+    // Terminalはログや入力状態を保つため再描画せずフォーカスだけ移す
+    if (appId !== "terminal") {
+      const body = openWindows[appId].querySelector(".window-body");
+      body.innerHTML = getAppContentHtml(appId);
+      if (appId === "settings") bindWallpaperInput();
+    }
     focusWindow(appId);
     return;
   }
 
-  // 新しくウィンドウを生成（少しずつ位置をずらして重なりを見やすく）
   const openCount = Object.keys(openWindows).length;
   const win = document.createElement("section");
-  win.className = "window";
+  win.className = `window app-${appId}`;
   win.dataset.app = appId;
 
   const baseLeft = Math.max(16, Math.min(window.innerWidth - 500, 60 + openCount * 42));
@@ -132,11 +136,11 @@ function openApp(appId) {
   if (appId === "settings") {
     bindWallpaperInput();
   }
+  if (appId === "terminal") {
+    initTerminalEvents();
+  }
 
-  // ウィンドウタップで最前面へ
   win.addEventListener("pointerdown", () => focusWindow(appId));
-
-  // ヘッダードラッグ移動を設定
   setupWindowDrag(win);
 
   updateDockIndicators();
