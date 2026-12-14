@@ -261,7 +261,7 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
-            const lockStatus = target.locked
+      const lockStatus = target.locked
         ? (target.requiredHash
             ? "🔒 LOCKED（認証ハッシュが必要: crack [IP] [ハッシュ]）"
             : "🔒 LOCKED（crack で突破可能）")
