@@ -1419,3 +1419,106 @@ body.theme-light .files-preview {
 .tm-col-act {
   text-align: right;
 }
+
+
+/* =========================================================
+   Chatter: 世論ゲージ・リーク投稿フォーム・バズ演出
+   ========================================================= */
+.sns-header-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.sns-impact-bar {
+  background: rgba(128, 128, 128, 0.1);
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+}
+
+.sns-impact-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.market-bar-fill.impact-fill {
+  background: linear-gradient(90deg, #ff9f0a, #ff3b30);
+}
+
+.leak-form-box {
+  background: rgba(255, 59, 48, 0.08);
+  border: 1px solid rgba(255, 59, 48, 0.35);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.leak-form-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ff5f56;
+}
+
+.leak-form-desc {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+.leak-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.leak-field label {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.leak-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.theme-light .leak-input {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.leak-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.post-card.post-leak {
+  border-color: rgba(255, 59, 48, 0.55);
+  background: rgba(255, 59, 48, 0.08);
+}
+
+.post-card.post-buzz {
+  border-color: rgba(255, 159, 10, 0.5);
+  background: rgba(255, 159, 10, 0.07);
+}
+
+.dm-status-bar.leaked {
+  background: rgba(255, 59, 48, 0.14);
+  border-color: rgba(255, 59, 48, 0.4);
+  color: #ff5f56;
+}
