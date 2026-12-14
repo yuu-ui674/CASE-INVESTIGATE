@@ -1,7 +1,10 @@
 const STORAGE_KEYS = {
   WALLPAPER: "shadow_os_wallpaper",
   THEME: "shadow_os_theme",
-  WALLET_XMR: "shadow_os_xmr"
+  WALLET_XMR: "shadow_os_xmr",
+  OWNED_TOOLS: "shadow_os_owned_tools",
+  HARDWARE: "shadow_os_hardware",
+  COMPLETED_QUESTS: "shadow_os_completed_quests"
 };
 
 const APP_META = {
@@ -17,6 +20,12 @@ const activeAppEl = document.getElementById("active-app-name");
 
 const openWindows = {};
 let topZIndex = 20;
+
+/* --- 逆探知（トレース）状態管理 --- */
+const traceState = {
+  level: 0,
+  isGameOver: false
+};
 
 /* --- XMRウォレット管理（localStorage保存） --- */
 function getWalletXmr() {
@@ -35,6 +44,104 @@ function addWalletXmr(amount) {
     if (body) body.innerHTML = getAppContentHtml("darkweb");
   }
   return next;
+}
+
+/* --- 全セーブデータ初期化（最初からやり直す） --- */
+function resetAllSaveData(askConfirm = true) {
+  if (askConfirm) {
+    const ok = confirm("XMR残高・購入ツール・依頼の進行状況をすべて初期化して最初からやり直しますか？");
+    if (!ok) return;
+  }
+
+  Object.values(STORAGE_KEYS).forEach((key) => {
+    localStorage.removeItem(key);
+  });
+  location.reload();
+}
+
+/* --- 逆探知（TRACE）UI初期化＆更新 --- */
+function initTraceUI() {
+  const menubarRight = document.querySelector(".menubar-right");
+  if (!menubarRight || document.getElementById("trace-pill")) return;
+
+  const pill = document.createElement("span");
+  pill.id = "trace-pill";
+  pill.className = "status-pill trace-pill";
+  pill.textContent = "📡 TRACE 0%";
+  menubarRight.insertBefore(pill, menubarRight.firstChild);
+}
+
+function updateTraceUI() {
+  const pill = document.getElementById("trace-pill");
+  if (!pill) return;
+
+  const percent = Math.min(100, Math.max(0, Math.round(traceState.level)));
+  pill.textContent = `📡 TRACE ${percent}%`;
+  pill.classList.remove("warn", "danger");
+
+  if (percent >= 80) {
+    pill.classList.add("danger");
+  } else if (percent >= 50) {
+    pill.classList.add("warn");
+  }
+}
+
+function addTrace(amount) {
+  if (traceState.isGameOver) return;
+  traceState.level = Math.min(100, traceState.level + amount);
+  updateTraceUI();
+
+  if (traceState.level >= 100) {
+    triggerGameOver();
+  }
+}
+
+function reduceTrace(amount) {
+  if (traceState.isGameOver) return;
+  traceState.level = Math.max(0, traceState.level - amount);
+  updateTraceUI();
+}
+
+/* --- リアルタイム逆探知ループ（0.5秒ごとに更新） --- */
+function startTraceLoop() {
+  setInterval(() => {
+    if (traceState.isGameOver) return;
+
+    const isRemote = typeof terminalState !== "undefined" && terminalState.host !== "localhost";
+    const proxyOn = typeof terminalState !== "undefined" && terminalState.proxyActive;
+
+    if (isRemote) {
+      // 接続中は毎秒 +2.5%（GhostProxy有効時は毎秒 +0.8%）
+      const delta = proxyOn ? 0.4 : 1.25;
+      addTrace(delta);
+    } else if (traceState.level > 0) {
+      // ローカルに戻ると毎秒 -1.5% ずつ冷却
+      reduceTrace(0.75);
+    }
+  }, 500);
+}
+
+/* --- ゲームオーバー（逆探知100%到達） --- */
+function triggerGameOver() {
+  if (traceState.isGameOver) return;
+  traceState.isGameOver = true;
+
+  const overlay = document.createElement("div");
+  overlay.id = "gameover-overlay";
+  overlay.innerHTML = `
+    <div class="gameover-box">
+      <div class="gameover-badge">CRITICAL ALERT // 100% TRACED</div>
+      <h1 class="gameover-title">⚠️ CONNECTION TRACED</h1>
+      <p class="gameover-desc">
+        発信源の物理IPが特定されました。<br>
+        サイバー犯罪対策室により SHADOW_OS は強制ロックされました。
+      </p>
+      <button class="btn btn-danger gameover-btn" onclick="resetAllSaveData(false)">
+        🔄 最初からやり直す
+      </button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
 }
 
 /* --- 時計の更新 --- */
@@ -118,10 +225,10 @@ function updateDockIndicators() {
 
 /* --- アプリを開く（複数同時起動対応） --- */
 function openApp(appId) {
+  if (traceState.isGameOver) return;
   const meta = APP_META[appId];
   if (!meta) return;
 
-  // すでに開いている場合
   if (openWindows[appId]) {
     if (appId !== "terminal") {
       const body = openWindows[appId].querySelector(".window-body");
@@ -256,6 +363,16 @@ function renderSettingsApp() {
         <button class="btn btn-secondary" onclick="applyTheme('light')">☀️ ライト</button>
       </div>
     </div>
+
+    <div class="setting-section">
+      <h3>🗑️ セーブデータ管理</h3>
+      <p class="setting-desc">XMR残高・購入済みツール・依頼のクリア状況などをすべてリセットします。</p>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="resetAllSaveData(true)">
+          🔄 最初からやり直す（全データ初期化）
+        </button>
+      </div>
+    </div>
   `;
 }
 
@@ -314,3 +431,5 @@ function resetWallpaper() {
 
 /* --- 初期化 --- */
 loadSavedSettings();
+initTraceUI();
+startTraceLoop();
