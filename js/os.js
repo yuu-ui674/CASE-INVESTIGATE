@@ -157,6 +157,69 @@ function triggerGameOver() {
   document.body.appendChild(overlay);
 }
 
+/* --- マルチエンディング判定＆リザルト表示（全3案件決着時） --- */
+function triggerEnding() {
+  if (traceState.isGameOver || document.getElementById("ending-overlay")) return;
+
+  const impact = typeof getPublicImpact === "function" ? getPublicImpact() : 0;
+  const xmr = getWalletXmr();
+  const leakedCount = typeof DM_REQUESTS !== "undefined"
+    ? DM_REQUESTS.filter((q) => q.status === "leaked").length
+    : 0;
+
+  let routeClass = "ending-neutral";
+  let badge = "ENDING 03 // DOUBLE AGENT";
+  let title = "🎭 灰色の二重スパイ";
+  let desc =
+    "闇のブローカーに情報を売りつつ、要所では世論へ真実をリークした。<br>" +
+    "どの組織にも属さず、情報そのものを操る伝説の影として生き残った。";
+
+  if (impact >= 70 || leakedCount >= 2) {
+    routeClass = "ending-revolution";
+    badge = "ENDING 01 // TRUTH REVEALED";
+    title = "🔥 革命の内部告発者";
+    desc =
+      "莫大な報酬を蹴り、すべての機密と認証ハッシュを世論へ解き放った。<br>" +
+      "巨大組織『VOID』は崩壊し、市民は監視社会からの解放を勝ち取った。";
+  } else if (leakedCount === 0) {
+    routeClass = "ending-syndicate";
+    badge = "ENDING 02 // SHADOW ARCHITECT";
+    title = "👑 闇のシンジケート幹部";
+    desc =
+      "すべての契約を冷徹に完遂し、莫大なXMRと闇社会の信頼を手に入れた。<br>" +
+      "あなたは『VOID』の新たな設計者（アーキテクト）として世界を裏から支配する。";
+  }
+
+  const overlay = document.createElement("div");
+  overlay.id = "ending-overlay";
+  overlay.innerHTML = `
+    <div class="ending-box ${routeClass}">
+      <div class="ending-badge">${badge}</div>
+      <h1 class="ending-title">${title}</h1>
+      <p class="ending-desc">${desc}</p>
+      <div class="ending-stats">
+        <div class="ending-stat">
+          <span>🕶️ 最終ウォレット</span>
+          <strong>${xmr} XMR</strong>
+        </div>
+        <div class="ending-stat">
+          <span>📈 世論・影響力</span>
+          <strong>${impact}%</strong>
+        </div>
+      </div>
+      <div class="ending-actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('ending-overlay').remove()">
+          💻 デスクトップに戻る
+        </button>
+        <button class="btn btn-primary" onclick="resetAllSaveData(false)">
+          🔄 別ルートでやり直す
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+
 /* --- 時計の更新 --- */
 function updateClock() {
   const now = new Date();
