@@ -1,8 +1,19 @@
 const chatterState = {
   activeTab: "timeline", // "timeline" | "dm"
   posts: [],
-  initialized: false
+  initialized: false,
+  attachPickerOpen: false
 };
+
+/* --- HTMLエスケープ --- */
+function escapeChatterHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 /* --- 辞書からランダムな投稿を1件生成 --- */
 function generateRandomPost() {
@@ -64,6 +75,7 @@ function refreshTimeline() {
 /* --- タブ切り替え --- */
 function switchChatterTab(tab) {
   chatterState.activeTab = tab;
+  chatterState.attachPickerOpen = false;
   if (tab === "dm") {
     DM_REQUESTS.forEach(dm => dm.unread = false);
   }
@@ -108,6 +120,32 @@ function showToast(message) {
   }, 2200);
 }
 
+/* --- Chatterウィンドウを最下部へスクロール --- */
+function scrollChatterToBottom() {
+  setTimeout(() => {
+    if (typeof openWindows !== "undefined" && openWindows.sns) {
+      const body = openWindows.sns.querySelector(".window-body");
+      if (body) body.scrollTop = body.scrollHeight;
+    }
+  }, 0);
+}
+
+/* --- ローカルPCのDownloads内ファイル一覧を取得 --- */
+function getLocalDownloadFiles() {
+  const downloads = VIRTUAL_NETWORK?.localhost?.fs?.children?.home?.children?.user?.children?.downloads?.children;
+  if (!downloads) return [];
+  return Object.keys(downloads).filter(name => downloads[name]?.type === "file");
+}
+
+/* --- 添付ファイル選択メニューの開閉 --- */
+function toggleAttachPicker() {
+  chatterState.attachPickerOpen = !chatterState.attachPickerOpen;
+  openApp("sns");
+  if (chatterState.attachPickerOpen) {
+    scrollChatterToBottom();
+  }
+}
+
 /* --- DM依頼の受注処理 --- */
 function acceptDmQuest(questId) {
   const quest = DM_REQUESTS.find(q => q.id === questId);
@@ -124,7 +162,42 @@ function acceptDmQuest(questId) {
   });
 
   openApp("sns");
+  scrollChatterToBottom();
   showToast("🕵️ 依頼を受注しました！");
+}
+
+/* --- DMからのファイル提出＆報酬判定 --- */
+function submitQuestFile(questId, fileName) {
+  const quest = DM_REQUESTS.find(q => q.id === questId);
+  if (!quest || quest.status !== "accepted") return;
+
+  chatterState.attachPickerOpen = false;
+
+  quest.messages.push({
+    from: "me",
+    text: "依頼のデータを回収した。確認してくれ。",
+    attachment: fileName
+  });
+
+  if (fileName === quest.targetFile) {
+    quest.status = "completed";
+    const newBalance = addWalletXmr(quest.reward);
+    quest.messages.push({
+      from: "client",
+      text: `確認した。間違いなく本物だ。約束通り ${quest.reward} XMR を送金したぞ。いい仕事だった。`
+    });
+    openApp("sns");
+    scrollChatterToBottom();
+    showToast(`💰 依頼完了！ +${quest.reward} XMR（残高: ${newBalance} XMR）`);
+  } else {
+    quest.messages.push({
+      from: "client",
+      text: `……いや、「${fileName}」じゃない。俺が求めている極秘データを探して送ってくれ。`
+    });
+    openApp("sns");
+    scrollChatterToBottom();
+    showToast("⚠️ 提出したファイルが違うようです");
+  }
 }
 
 /* --- Chatter画面全体のHTML生成 --- */
@@ -166,6 +239,63 @@ function renderChatterApp() {
     html += `</div>`;
   } else {
     const dm = DM_REQUESTS[0];
+    const downloadFiles = getLocalDownloadFiles();
+
+    let footerHtml = "";
+    if (dm.status === "new") {
+      footerHtml = `
+        <button class="btn btn-primary" style="width:100%;" onclick="acceptDmQuest('${dm.id}')">
+          ✅ この依頼を引き受ける（報酬 ${dm.reward} XMR）
+        </button>
+      `;
+    } else if (dm.status === "accepted") {
+      const pickerHtml = chatterState.attachPickerOpen
+        ? `
+          <div class="dm-attach-picker">
+            <div class="dm-attach-header">
+              <span>📁 Downloads から提出ファイルを選択</span>
+              <button class="btn btn-secondary btn-sm" onclick="toggleAttachPicker()">閉じる</button>
+            </div>
+            ${downloadFiles.length > 0
+              ? `
+                <div class="dm-attach-list">
+                  ${downloadFiles.map(file => {
+                    const safeFile = escapeChatterHtml(file);
+                    const jsSafeFile = file.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                    return `
+                      <button class="dm-attach-item" onclick="submitQuestFile('${dm.id}', '${jsSafeFile}')">
+                        <span>📄 ${safeFile}</span>
+                        <span class="dm-attach-send">提出 →</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              `
+              : `<div class="dm-attach-empty">Downloadsフォルダにファイルがありません。<br>Terminalから <code>download</code> コマンドで回収してください。</div>`
+            }
+          </div>
+        `
+        : "";
+
+      footerHtml = `
+        <div class="dm-footer-actions">
+          <div class="dm-status-bar">
+            🕵️ 調査進行中 — Terminalで <strong>scan ${dm.targetIp}</strong> から侵入開始
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="toggleAttachPicker()">
+            📎 Downloadsからファイルを提出（${downloadFiles.length}件）
+          </button>
+          ${pickerHtml}
+        </div>
+      `;
+    } else {
+      footerHtml = `
+        <div class="dm-status-bar completed">
+          ✅ 依頼完了済み（報酬 ${dm.reward} XMR 受取済）
+        </div>
+      `;
+    }
+
     html += `
       <div class="dm-container">
         <div class="dm-partner">
@@ -179,17 +309,16 @@ function renderChatterApp() {
         <div class="dm-messages">
           ${dm.messages.map(m => `
             <div class="dm-bubble ${m.from === 'me' ? 'mine' : 'theirs'}">
-              ${formatPostText(m.text)}
+              ${m.attachment ? `<div class="dm-attachment-chip">📄 ${escapeChatterHtml(m.attachment)}</div>` : ""}
+              <div>${formatPostText(m.text)}</div>
             </div>
           `).join("")}
         </div>
 
-                <div class="dm-footer">
-          ${dm.status === "new"
-            ? `<button class="btn btn-primary" style="width:100%;" onclick="acceptDmQuest('${dm.id}')">✅ この依頼を引き受ける（報酬 ${dm.reward} XMR）</button>`
-            : `<div class="dm-status-bar">🕵️ 調査進行中 — Terminalを開いて <strong>scan ${dm.targetIp}</strong> で侵入開始</div>`
-          }
+        <div class="dm-footer">
+          ${footerHtml}
         </div>
+      </div>
     `;
   }
 
