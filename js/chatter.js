@@ -9,12 +9,13 @@ const chatterState = {
   posts: [],
   initialized: false,
   attachPickerOpen: false,
-  leakFormOpen: false,
-  leakSelectedFile: "",
-  leakHashInput: ""
+  composerAttachOpen: false,
+  postText: "",
+  selectedAttachFile: "",
+  attachHashInput: ""
 };
 
-/* --- 世論・影響力ゲージ (0〜100%) の保存・取得 --- */
+/* --- 世論・注目度 (0〜100%) の保存・取得 --- */
 function getPublicImpact() {
   const saved = localStorage.getItem(CHATTER_STORAGE_KEYS.PUBLIC_IMPACT);
   const parsed = Number(saved);
@@ -27,7 +28,7 @@ function addPublicImpact(amount) {
   return next;
 }
 
-/* --- リーク済みファイル管理 --- */
+/* --- 投稿済み（暴露済み）ファイル管理 --- */
 function getLeakedFiles() {
   try {
     const saved = localStorage.getItem(CHATTER_STORAGE_KEYS.LEAKED_FILES);
@@ -46,7 +47,7 @@ function markFileLeaked(fileName) {
   }
 }
 
-/* --- 完了済み依頼の保存・取得（XMR無限増殖防止） --- */
+/* --- 完了済み依頼の保存・取得 --- */
 function getCompletedQuestIds() {
   try {
     const saved = localStorage.getItem(CHATTER_STORAGE_KEYS.COMPLETED_QUESTS);
@@ -145,6 +146,29 @@ function initChatterIfNeeded() {
   ];
 }
 
+/* --- スクロール連動：下に読むとタブバーが隠れ、上から下にスクロール（上方向に戻す）と出現 --- */
+function initChatterScrollBehavior() {
+  if (typeof openWindows === "undefined" || !openWindows.sns) return;
+  const body = openWindows.sns.querySelector(".window-body");
+  if (!body) return;
+
+  let lastScrollTop = body.scrollTop;
+  body.onscroll = () => {
+    const header = body.querySelector(".sns-header");
+    if (!header) return;
+
+    const currentTop = body.scrollTop;
+    if (currentTop <= 20) {
+      header.classList.remove("sns-header-hidden");
+    } else if (currentTop > lastScrollTop + 8 && currentTop > 50) {
+      header.classList.add("sns-header-hidden");
+    } else if (currentTop < lastScrollTop - 6) {
+      header.classList.remove("sns-header-hidden");
+    }
+    lastScrollTop = currentTop;
+  };
+}
+
 /* --- タイムライン更新ボタン --- */
 function refreshTimeline() {
   const newPosts = [generateRandomPost(), generateRandomPost()];
@@ -169,104 +193,132 @@ function switchChatterTab(tab) {
   }
 }
 
-/* --- リーク投稿フォームの開閉・入力保持 --- */
-function toggleLeakForm() {
-  chatterState.leakFormOpen = !chatterState.leakFormOpen;
-  if (chatterState.leakFormOpen) {
+/* --- ポスト入力・添付操作 --- */
+function onPostTextInput(val) {
+  chatterState.postText = val;
+}
+
+function toggleComposerAttach() {
+  chatterState.composerAttachOpen = !chatterState.composerAttachOpen;
+  if (chatterState.composerAttachOpen) {
     const files = getLocalDownloadFiles();
-    if (!files.includes(chatterState.leakSelectedFile)) {
-      chatterState.leakSelectedFile = files[0] || "";
+    if (!files.includes(chatterState.selectedAttachFile)) {
+      chatterState.selectedAttachFile = files[0] || "";
     }
+  } else {
+    chatterState.selectedAttachFile = "";
+    chatterState.attachHashInput = "";
   }
   openApp("sns");
 }
 
-function onLeakFileChange(val) {
-  chatterState.leakSelectedFile = val;
+function onComposerFileChange(val) {
+  chatterState.selectedAttachFile = val;
 }
 
-function onLeakHashInput(val) {
-  chatterState.leakHashInput = val;
+function onComposerHashInput(val) {
+  chatterState.attachHashInput = val;
 }
 
-/* --- タイムラインへの機密リーク実行 --- */
-function submitLeakPost() {
-  const fileName = chatterState.leakSelectedFile;
-  const inputHash = (chatterState.leakHashInput || "").trim();
+/* --- 通常のポスト送信（添付ファイル＋ハッシュがあれば機密告発として判定） --- */
+function submitChatterPost() {
+  const text = (chatterState.postText || "").trim();
+  const fileName = chatterState.composerAttachOpen ? chatterState.selectedAttachFile : "";
+  const hashInput = (chatterState.attachHashInput || "").trim();
 
-  if (!fileName) {
-    showToast("⚠️ 添付するファイルを選択してください");
+  if (!text && !fileName) {
+    showToast("ポスト内容を入力するか、ファイルを添付してください");
     return;
   }
 
+  if (typeof boostProcessLoad === "function") {
+    boostProcessLoad("sns", fileName ? 30 : 14, fileName ? 0.4 : 0.2, 2400);
+  }
+
+  // ファイル添付なしの通常ポスト
+  if (!fileName) {
+    const normalPost = {
+      id: "me_" + Date.now(),
+      user: "You",
+      handle: "@shadow_user",
+      verified: false,
+      time: "たった今",
+      text: text
+    };
+    chatterState.posts = [normalPost, ...chatterState.posts].slice(0, 30);
+    chatterState.postText = "";
+    openApp("sns");
+    showToast("ポストを投稿しました");
+    return;
+  }
+
+  // ファイル添付ありのポスト
   if (getLeakedFiles().includes(fileName)) {
-    showToast("⚠️ このファイルはすでにリーク済みです");
+    showToast("⚠️ このファイルはすでに投稿済みです");
     return;
   }
 
   const downloads = VIRTUAL_NETWORK?.localhost?.fs?.children?.home?.children?.user?.children?.downloads?.children;
   const fileNode = downloads ? downloads[fileName] : null;
   if (!fileNode || fileNode.type !== "file") {
-    showToast("⚠️ ファイルが見つかりません");
+    showToast("⚠️ 添付ファイルが見つかりません");
     return;
   }
 
-  if (typeof boostProcessLoad === "function") {
-    boostProcessLoad("sns", 32, 0.5, 3000);
-  }
-
   const expectedHash = extractAuthHash(fileNode.content);
-  const isVerifiedLeak = Boolean(expectedHash && inputHash.toUpperCase() === expectedHash.toUpperCase());
+  const hashMatchesInput = Boolean(expectedHash && hashInput.toUpperCase() === expectedHash.toUpperCase());
+  const hashMatchesBody = Boolean(expectedHash && text.toUpperCase().includes(expectedHash.toUpperCase()));
+  const isVerified = hashMatchesInput || hashMatchesBody;
 
-  // プレイヤー自身のリーク投稿をタイムラインへ追加
+  const postBodyText = text || `${fileName} のデータを共有する。`;
   const myPost = {
-    id: "leak_me_" + Date.now(),
-    user: "Anonymous_Ghost",
-    handle: "@shadow_leaker",
+    id: "me_file_" + Date.now(),
+    user: "You",
+    handle: "@shadow_user",
     verified: false,
-    isLeak: true,
+    attachment: fileName,
+    verifiedHash: isVerified ? expectedHash : "",
+    isLeak: isVerified,
     time: "たった今",
-    text: isVerifiedLeak
-      ? `【機密告発】${fileName} の内部データを公開する。\n[証拠ハッシュ: ${expectedHash}] #内部告発 #リーク`
-      : `【告発】${fileName} を入手した。企業の闇を暴く！ #リーク`
+    text: postBodyText
   };
 
-  if (!isVerifiedLeak) {
-    // 証拠ハッシュ不一致・未入力 → デマ扱い
+  chatterState.postText = "";
+  chatterState.composerAttachOpen = false;
+  chatterState.selectedAttachFile = "";
+  chatterState.attachHashInput = "";
+
+  if (!isVerified) {
     const skepticPost = {
-      id: "leak_fail_" + Date.now(),
+      id: "reply_skeptic_" + Date.now(),
       user: "ネット監視員",
       handle: "@fact_checker_x",
       verified: false,
       time: "たった今",
-      text: `@shadow_leaker 証拠の認証ハッシュが一致しない（または未添付）だな。ただの釣り画像・デマ乙。`
+      text: `@shadow_user 添付ファイルの認証ハッシュが確認できないな。証拠不十分でただの釣り投稿じゃないか？`
     };
     chatterState.posts = [skepticPost, myPost, ...chatterState.posts].slice(0, 30);
     openApp("sns");
-    showToast("❌ 認証ハッシュが一致せずデマ扱いされました（ファイルの中身を確認！）");
+    showToast("ポストしました（認証ハッシュ未一致のため反応は薄め）");
     return;
   }
 
-  // 本物のリーク成功！
+  // ハッシュ一致 → 本物のデータとして拡散・炎上！
   markFileLeaked(fileName);
-  chatterState.leakFormOpen = false;
-  chatterState.leakHashInput = "";
 
   const matchedQuest = DM_REQUESTS.find(q => q.targetFile === fileName);
   const impactGain = matchedQuest ? (matchedQuest.leakImpact || 30) : 20;
   const nextImpact = addPublicImpact(impactGain);
 
-  // 関連するDM依頼があれば「リーク済み（裏切り）」へ更新
   if (matchedQuest && matchedQuest.status !== "completed") {
     matchedQuest.status = "leaked";
     matchedQuest.unread = true;
     matchedQuest.messages.push({
       from: "client",
-      text: `おい…${fileName} をタイムラインにバラ撒いたな？俺との契約を反故にしやがって。報酬の ${matchedQuest.reward} XMR は無しだ！`
+      text: `おい…${fileName} をタイムラインにポストしたな？俺との契約を反故にしやがって。報酬の ${matchedQuest.reward} XMR は無しだ！`
     });
   }
 
-  // バズ・炎上リプライを一気にタイムラインへ流し込む
   const buzzSource = (matchedQuest && matchedQuest.leakBuzzPosts)
     ? matchedQuest.leakBuzzPosts
     : [
@@ -274,7 +326,7 @@ function submitLeakPost() {
           user: "裏社会ニュース速報",
           handle: "@underground_news",
           verified: true,
-          text: `【速報】${fileName} の極秘データが認証ハッシュ付きで流出！真贋確認が取れ、SNS上が騒然としています。 #内部告発`
+          text: `【速報】${fileName} の内部データが認証ハッシュ付きで投稿され拡散中！真贋確認が取れSNS上が騒然としています。 #トレンド`
         }
       ];
 
@@ -290,7 +342,7 @@ function submitLeakPost() {
 
   chatterState.posts = [...buzzPosts, myPost, ...chatterState.posts].slice(0, 30);
   openApp("sns");
-  showToast(`🔥 リーク大炎上！ 世論影響力 +${impactGain}%（現在 ${nextImpact}%）`);
+  showToast(`🔥 ポストが大拡散！ 世論トレンド +${impactGain}%（現在 ${nextImpact}%）`);
 }
 
 /* --- テキスト内のIPアドレスや@IDをタップコピー可能に変換 --- */
@@ -433,72 +485,57 @@ function renderChatterApp() {
         </button>
       </div>
       ${chatterState.activeTab === "timeline"
-        ? `
-          <div class="sns-header-actions">
-            <button class="btn btn-danger btn-sm" onclick="toggleLeakForm()">📢 リーク</button>
-            <button class="btn btn-secondary btn-sm" onclick="refreshTimeline()">🔄 更新</button>
-          </div>
-        `
+        ? `<button class="btn btn-secondary btn-sm" onclick="refreshTimeline()">🔄 更新</button>`
         : ""
       }
     </div>
   `;
 
   if (chatterState.activeTab === "timeline") {
-    // 世論・影響力ゲージ
+    const fileOptionsHtml = downloadFiles.length > 0
+      ? downloadFiles.map(f => `
+          <option value="${escapeChatterHtml(f)}" ${chatterState.selectedAttachFile === f ? "selected" : ""}>
+            📄 ${escapeChatterHtml(f)}
+          </option>
+        `).join("")
+      : `<option value="">（Downloadsにファイルがありません）</option>`;
+
+    // 通常のポスト投稿ボックス
     html += `
-      <div class="sns-impact-bar">
-        <div class="sns-impact-top">
-          <span>🔥 世論・影響力 (Public Impact)</span>
-          <strong>${impact}%</strong>
-        </div>
-        <div class="market-bar-track">
-          <div class="market-bar-fill impact-fill" style="width:${impact}%"></div>
-        </div>
-      </div>
-    `;
+      <div class="post-composer">
+        <textarea
+          class="composer-textarea"
+          rows="2"
+          placeholder="いまどうしてる？（ファイル添付やハッシュ記載も可能）"
+          oninput="onPostTextInput(this.value)"
+        >${escapeChatterHtml(chatterState.postText)}</textarea>
 
-    // リーク投稿フォーム
-    if (chatterState.leakFormOpen) {
-      const optionsHtml = downloadFiles.length > 0
-        ? downloadFiles.map(f => `
-            <option value="${escapeChatterHtml(f)}" ${chatterState.leakSelectedFile === f ? "selected" : ""}>
-              📄 ${escapeChatterHtml(f)}
-            </option>
-          `).join("")
-        : `<option value="">（Downloadsにファイルがありません）</option>`;
-
-      html += `
-        <div class="leak-form-box">
-          <div class="leak-form-title">📢 機密データの匿名リーク投稿</div>
-          <p class="leak-form-desc">
-            盗み出したファイルと、中身に記載された <code>[認証ハッシュ]</code> を入力して世論へ暴露します。
-          </p>
-          <div class="leak-field">
-            <label>添付データ (Downloads)</label>
-            <select class="leak-input" onchange="onLeakFileChange(this.value)">
-              ${optionsHtml}
+        ${chatterState.composerAttachOpen ? `
+          <div class="composer-attach-box">
+            <select class="leak-input" onchange="onComposerFileChange(this.value)">
+              ${fileOptionsHtml}
             </select>
-          </div>
-          <div class="leak-field">
-            <label>証拠となる認証ハッシュ</label>
             <input
               type="text"
               class="leak-input"
-              placeholder="例: 9F8A-22C1-SIRIUS-004"
-              value="${escapeChatterHtml(chatterState.leakHashInput)}"
-              oninput="onLeakHashInput(this.value)"
+              placeholder="認証ハッシュ（任意 / 本文に記載でも可）"
+              value="${escapeChatterHtml(chatterState.attachHashInput)}"
+              oninput="onComposerHashInput(this.value)"
             />
           </div>
-          <div class="leak-form-actions">
-            <button class="btn btn-danger btn-sm" onclick="submitLeakPost()" ${downloadFiles.length === 0 ? "disabled" : ""}>
-              🔥 タイムラインへ暴露する
-            </button>
-            <button class="btn btn-secondary btn-sm" onclick="toggleLeakForm()">キャンセル</button>
+        ` : ""}
+
+        <div class="composer-footer">
+          <button class="btn btn-secondary btn-sm" onclick="toggleComposerAttach()">
+            ${chatterState.composerAttachOpen ? "✕ 添付をやめる" : "📎 ファイルを添付"}
+          </button>
+          <div class="composer-right">
+            <span class="composer-trend-pill" title="世論への影響度">📈 世論 ${impact}%</span>
+            <button class="btn btn-primary btn-sm" onclick="submitChatterPost()">ポストする</button>
           </div>
         </div>
-      `;
-    }
+      </div>
+    `;
 
     html += `<div class="sns-feed">`;
     html += chatterState.posts.map(post => `
@@ -510,6 +547,12 @@ function renderChatterApp() {
             <span class="post-handle">${post.handle} ・ ${post.time}</span>
           </div>
         </div>
+        ${post.attachment ? `
+          <div class="post-attachment-bar">
+            <span>📄 ${escapeChatterHtml(post.attachment)}</span>
+            ${post.verifiedHash ? `<span class="post-hash-badge">🔑 ${escapeChatterHtml(post.verifiedHash)}</span>` : ""}
+          </div>
+        ` : ""}
         <div class="post-body">${formatPostText(post.text)}</div>
       </article>
     `).join("");
@@ -556,7 +599,7 @@ function renderChatterApp() {
       footerHtml = `
         <div class="dm-footer-actions">
           <div class="dm-status-bar">
-            🕵️ 調査進行中 — 売るか、タイムラインでリークするかはあなた次第
+            🕵️ 調査進行中 — 納品するか、タイムラインへポストするかはあなた次第
           </div>
           <button class="btn btn-primary" style="width:100%;" onclick="toggleAttachPicker()">
             📎 Downloadsからファイルを提出（${downloadFiles.length}件）
@@ -567,7 +610,7 @@ function renderChatterApp() {
     } else if (dm.status === "leaked") {
       footerHtml = `
         <div class="dm-status-bar leaked">
-          🔥 タイムラインへリーク済み（依頼は破棄・世論が変動）
+          🔥 タイムラインへ公開済み（依頼は破棄・世論が変動）
         </div>
       `;
     } else {
