@@ -94,6 +94,10 @@ function buyTool(toolId) {
   addWalletXmr(-tool.price);
   refreshMarketApp();
 
+  if (typeof boostProcessLoad === "function") {
+    boostProcessLoad("darkweb", 28, 0.5, 2800);
+  }
+
   // RAMに空きがあれば自動で常駐起動
   let autoStarted = false;
   if (typeof startToolProcess === "function") {
@@ -107,7 +111,7 @@ function buyTool(toolId) {
     if (autoStarted) {
       showToast(`🧅 ${tool.name} を導入・起動！ '${tool.unlockCmd}' が使えます`);
     } else {
-      showToast(`🧅 ${tool.name} を導入（RAM不足で停止中。taskmanager で起動してください）`);
+      showToast(`🧅 ${tool.name} を導入（RAM不足で停止中。Files または taskmanager で起動してください）`);
     }
   }
 }
@@ -180,7 +184,7 @@ function renderMarketApp() {
         </div>
       </div>
 
-      <div class="market-section-title">🧅 闇ツール一覧（購入するとTerminalに自動解禁）</div>
+      <div class="market-section-title">🧅 ツール一覧（導入すると /home/user/bin に配置）</div>
       <div class="market-list">
         ${cardsHtml}
       </div>
