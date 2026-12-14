@@ -126,6 +126,9 @@ function generateRandomPost() {
 
 /* --- 初回起動時にタイムラインと依頼状態を構築 --- */
 function initChatterIfNeeded() {
+  if (typeof ensureLocalDownloadsLoaded === "function") {
+    ensureLocalDownloadsLoaded();
+  }
   syncCompletedQuests();
   if (chatterState.initialized) return;
   chatterState.initialized = true;
@@ -258,6 +261,9 @@ function submitChatterPost() {
     return;
   }
 
+  if (typeof ensureLocalDownloadsLoaded === "function") {
+    ensureLocalDownloadsLoaded();
+  }
   const downloads = VIRTUAL_NETWORK?.localhost?.fs?.children?.home?.children?.user?.children?.downloads?.children;
   const fileNode = downloads ? downloads[fileName] : null;
   if (!fileNode || fileNode.type !== "file") {
@@ -394,6 +400,9 @@ function scrollChatterToBottom() {
 
 /* --- ローカルPCのDownloads内ファイル一覧を取得 --- */
 function getLocalDownloadFiles() {
+  if (typeof ensureLocalDownloadsLoaded === "function") {
+    ensureLocalDownloadsLoaded();
+  }
   const downloads = VIRTUAL_NETWORK?.localhost?.fs?.children?.home?.children?.user?.children?.downloads?.children;
   if (!downloads) return [];
   return Object.keys(downloads).filter(name => downloads[name]?.type === "file");
@@ -500,7 +509,6 @@ function renderChatterApp() {
         `).join("")
       : `<option value="">（Downloadsにファイルがありません）</option>`;
 
-    // 通常のポスト投稿ボックス
     html += `
       <div class="post-composer">
         <textarea
