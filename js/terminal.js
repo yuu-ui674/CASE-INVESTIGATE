@@ -96,20 +96,43 @@ const TERMINAL_COMMANDS = {
       const toolLines = [];
 
       for (const [, cmd] of Object.entries(TERMINAL_COMMANDS)) {
+        if (cmd.hidden) continue;
         if (!isCommandUnlocked(cmd)) continue;
-        const line = `  ${cmd.usage.padEnd(22, " ")} : ${cmd.desc}`;
+
         if (cmd.requiresTool) {
-          toolLines.push(line);
+          const running = typeof isToolRunning === "function" && isToolRunning(cmd.requiresTool);
+          const statusTag = running ? "[稼働中]" : "[停止中]";
+          toolLines.push(`  ${cmd.usage.padEnd(22, " ")} : ${statusTag} ${cmd.desc}`);
         } else {
-          baseLines.push(line);
+          baseLines.push(`  ${cmd.usage.padEnd(22, " ")} : ${cmd.desc}`);
         }
       }
 
       if (toolLines.length > 0) {
-        baseLines.push("", "=== 導入済みツール (OnionMarket) ===", ...toolLines);
+        baseLines.push("", "=== 導入済みツール (taskmanager で起動/停止) ===", ...toolLines);
       }
 
       pushTermLog(baseLines.join("\n"), "info");
+    }
+  },
+
+  taskmanager: {
+    usage: "taskmanager",
+    desc: "Activity Monitor（CPU/RAM監視・ツール起動管理）を開く",
+    run() {
+      if (typeof openApp === "function") {
+        openApp("taskmanager");
+        pushTermLog("📊 Activity Monitor を起動しました。", "success");
+      }
+    }
+  },
+
+  top: {
+    usage: "top",
+    desc: "taskmanager のエイリアス",
+    hidden: true,
+    run() {
+      TERMINAL_COMMANDS.taskmanager.run();
     }
   },
 
@@ -385,7 +408,7 @@ const TERMINAL_COMMANDS = {
     }
   },
 
-  /* --- OnionMarket購入で解禁されるツールコマンド --- */
+  /* --- OnionMarket購入＆Activity Monitor起動で使えるツールコマンド --- */
   deepscan: {
     usage: "deepscan [IP]",
     desc: "[PortScanner Pro] サーバーの内部構成・脆弱性詳細を解析",
@@ -459,8 +482,21 @@ function executeTerminalCommand(rawInput) {
     const args = parts.slice(1);
 
     const command = TERMINAL_COMMANDS[cmdName];
-    if (command && isCommandUnlocked(command)) {
-      command.run(args);
+    if (command) {
+      if (!isCommandUnlocked(command)) {
+        pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
+      } else if (
+        command.requiresTool &&
+        typeof isToolRunning === "function" &&
+        !isToolRunning(command.requiresTool)
+      ) {
+        pushTermLog(
+          `⚠️ ${cmdName}: ツールプロセスが停止中です（RAM節約中）。\n'taskmanager' を実行してプロセスを起動してください。`,
+          "error"
+        );
+      } else {
+        command.run(args);
+      }
     } else {
       pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
     }
