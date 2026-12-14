@@ -1171,3 +1171,163 @@ body.theme-light .files-preview {
   padding: 12px 16px;
   font-size: 14px;
 }
+
+
+/* =========================================================
+   Activity Monitor (Task Manager)
+   ========================================================= */
+.window.app-taskmanager {
+  width: min(520px, calc(100vw - 24px));
+  height: min(500px, calc(100vh - 110px));
+}
+
+.tm-app {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tm-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.tm-metric-card {
+  background: rgba(128, 128, 128, 0.12);
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.tm-metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.tm-metric-label {
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.tm-metric-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.tm-metric-val.danger {
+  color: #ff5f56;
+}
+
+.tm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-section-header {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.tm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.09);
+  border: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.tm-row.stopped {
+  opacity: 0.72;
+}
+
+.tm-proc-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.tm-proc-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tm-dot.on {
+  background: #27c93f;
+  box-shadow: 0 0 6px #27c93f;
+}
+
+.tm-dot.off {
+  background: #8e8e93;
+}
+
+.tm-proc-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  opacity: 0.78;
+  word-break: break-word;
+}
+
+.tm-proc-sub code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.tm-proc-actions {
+  flex-shrink: 0;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.tm-self-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.2);
+  opacity: 0.8;
+}
+
+.tm-empty {
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px dashed rgba(128, 128, 128, 0.3);
+  font-size: 12px;
+  opacity: 0.8;
+  text-align: center;
+  line-height: 1.5;
+}
