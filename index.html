@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>SHADOW_OS v0.1</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- トップバー（ステータス表示） -->
+  <header id="topbar">
+    <span class="logo">SHADOW_OS</span>
+    <div class="status">
+      <span>DAY: <strong id="stat-day">1</strong></span>
+      <span>COIN: <strong id="stat-coin">100</strong> XMR</span>
+      <span>RAM: <strong id="stat-ram">0 / 8</strong> GB</span>
+    </div>
+  </header>
+
+  <!-- デスクトップ領域 -->
+  <main id="desktop">
+    <div class="icons">
+      <button class="icon" onclick="openApp('mail')">📧<br>Mail</button>
+      <button class="icon" onclick="openApp('terminal')">💻<br>Terminal</button>
+      <button class="icon" onclick="openApp('darkweb')">🧅<br>OnionMarket</button>
+    </div>
+
+    <!-- アプリウィンドウ（共通枠） -->
+    <div id="window" class="hidden">
+      <div class="window-header">
+        <span id="window-title">App</span>
+        <button onclick="closeApp()">✕</button>
+      </div>
+      <div id="window-body"></div>
+    </div>
+  </main>
+
+  <!-- データとロジックの読み込み（順番が重要） -->
+  <script src="data/tools.js"></script>
+  <script src="data/scenarios.js"></script>
+  <script src="js/apps.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
