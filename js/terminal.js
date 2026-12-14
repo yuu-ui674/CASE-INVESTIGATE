@@ -85,7 +85,7 @@ function pushTermLog(text, type = "output") {
 }
 
 /* =========================================================
-   コマンド登録辞書（後からここに足すだけでコマンドが増える）
+   コマンド登録辞書
    ========================================================= */
 const TERMINAL_COMMANDS = {
   help: {
@@ -299,7 +299,6 @@ const TERMINAL_COMMANDS = {
         boostProcessLoad("terminal", 42, 0.6, 3500);
       }
 
-      // 攻撃検知による初回トレース上昇（GhostProxy有効時は軽減）
       const traceGain = terminalState.proxyActive ? 4 : 10;
       if (typeof addTrace === "function") {
         addTrace(traceGain);
@@ -376,12 +375,20 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
+      if (typeof ensureLocalDownloadsLoaded === "function") {
+        ensureLocalDownloadsLoaded();
+      }
+
       const fileName = targetPath.split("/").pop();
       const localDownloads = getNode("localhost", "/home/user/downloads");
       localDownloads.children[fileName] = {
         type: "file",
         content: node.content
       };
+
+      if (typeof saveLocalDownloadsToStorage === "function") {
+        saveLocalDownloadsToStorage();
+      }
 
       if (typeof boostProcessLoad === "function") {
         boostProcessLoad("terminal", 18, 0.3, 2500);
