@@ -1,6 +1,7 @@
 const STORAGE_KEYS = {
   WALLPAPER: "shadow_os_wallpaper",
-  THEME: "shadow_os_theme"
+  THEME: "shadow_os_theme",
+  WALLET_XMR: "shadow_os_xmr"
 };
 
 const APP_META = {
@@ -16,6 +17,25 @@ const activeAppEl = document.getElementById("active-app-name");
 
 const openWindows = {};
 let topZIndex = 20;
+
+/* --- XMRウォレット管理（localStorage保存） --- */
+function getWalletXmr() {
+  const saved = localStorage.getItem(STORAGE_KEYS.WALLET_XMR);
+  if (saved === null) return 100;
+  const parsed = Number(saved);
+  return Number.isNaN(parsed) ? 100 : parsed;
+}
+
+function addWalletXmr(amount) {
+  const next = Math.max(0, getWalletXmr() + amount);
+  localStorage.setItem(STORAGE_KEYS.WALLET_XMR, String(next));
+
+  if (openWindows.darkweb) {
+    const body = openWindows.darkweb.querySelector(".window-body");
+    if (body) body.innerHTML = getAppContentHtml("darkweb");
+  }
+  return next;
+}
 
 /* --- 時計の更新 --- */
 function updateClock() {
@@ -57,6 +77,24 @@ function getAppContentHtml(appId) {
   if (appId === "terminal") {
     return renderTerminalApp();
   }
+  if (appId === "files") {
+    return renderFilesApp();
+  }
+  if (appId === "darkweb") {
+    return `
+      <div class="setting-section" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h3 style="margin-bottom:2px;">🕶️ Anonymous Wallet</h3>
+          <p class="setting-desc" style="margin-bottom:0;">暗号通貨 Monero 残高</p>
+        </div>
+        <div style="font-size:20px; font-weight:700; color:#34d399;">${getWalletXmr()} XMR</div>
+      </div>
+      <div class="placeholder-box">
+        <div class="big-icon">🧅</div>
+        <p><strong>OnionMarket</strong> のショップ機能は次のステップで実装します。</p>
+      </div>
+    `;
+  }
   const meta = APP_META[appId];
   return `
     <div class="placeholder-box">
@@ -97,7 +135,6 @@ function openApp(appId) {
 
   // すでに開いている場合
   if (openWindows[appId]) {
-    // Terminalはログや入力状態を保つため再描画せずフォーカスだけ移す
     if (appId !== "terminal") {
       const body = openWindows[appId].querySelector(".window-body");
       body.innerHTML = getAppContentHtml(appId);
@@ -112,7 +149,7 @@ function openApp(appId) {
   win.className = `window app-${appId}`;
   win.dataset.app = appId;
 
-  const baseLeft = Math.max(16, Math.min(window.innerWidth - 500, 60 + openCount * 42));
+  const baseLeft = Math.max(16, Math.min(window.innerWidth - 520, 60 + openCount * 42));
   const baseTop = Math.max(46, Math.min(window.innerHeight - 480, 54 + openCount * 32));
   win.style.left = `${baseLeft}px`;
   win.style.top = `${baseTop}px`;
