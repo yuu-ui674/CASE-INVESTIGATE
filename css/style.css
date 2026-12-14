@@ -1331,3 +1331,91 @@ body.theme-light .files-preview {
   text-align: center;
   line-height: 1.5;
 }
+
+/* =========================================================
+   Activity Monitor (Windows Task Manager Style Table)
+   ========================================================= */
+.tm-table-wrap {
+  border: 1px solid rgba(128, 128, 128, 0.24);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.tm-table-header,
+.tm-table-row {
+  display: grid;
+  grid-template-columns: 1fr 48px 92px 54px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.tm-table-header {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.78;
+  background: rgba(128, 128, 128, 0.14);
+  border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+}
+
+.tm-table-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.tm-table-row {
+  font-size: 12px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+}
+
+.tm-table-row:last-child {
+  border-bottom: none;
+}
+
+.tm-table-row:hover {
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.tm-col-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tm-proc-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-proc-pid {
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.65;
+}
+
+.tm-col-cpu,
+.tm-col-ram {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tm-col-cpu.high,
+.tm-col-ram.high {
+  color: #ff9f0a;
+  font-weight: 700;
+}
+
+.tm-ram-pct {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.tm-col-act {
+  text-align: right;
+}
