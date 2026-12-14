@@ -302,9 +302,10 @@ const TERMINAL_COMMANDS = {
       };
 
       pushTermLog(`⬇️ '${fileName}' をローカルの /home/user/downloads/ に回収しました！`, "success");
+      if (typeof refreshFilesApp === "function") refreshFilesApp();   // ← この1行を追加
       if (typeof showToast === "function") {
         showToast(`📁 ${fileName} をダウンロードしました`);
-      }
+      } 
     }
   },
 
