@@ -25,7 +25,7 @@ const DM_REQUESTS = [
     clientName: "Ghost Buyer",
     clientHandle: "@ghost_buyer",
     unread: true,
-    status: "new", // new(未受注) | accepted(調査中) | completed(完了)
+    status: "new", // new(未受注) | accepted(調査中) | completed(納品完了) | leaked(リーク済)
     messages: [
       {
         from: "client",
@@ -39,6 +39,27 @@ const DM_REQUESTS = [
     targetHandle: "@kuroda_lab",
     targetIp: "192.168.44.10",
     targetFile: "sirius_project_x.dat",
-    reward: 150
+    reward: 150,
+    leakImpact: 35,
+    leakBuzzPosts: [
+      {
+        user: "裏社会ニュース速報",
+        handle: "@underground_news",
+        verified: true,
+        text: "【速報】シリウスAI研究所の極秘アルゴリズム設計データが認証ハッシュ付きで流出！市民SNSの自動監視・誘導計画が明るみに出て大炎上中。 #シリウス疑惑 #内部告発"
+      },
+      {
+        user: "ネオ東京市民A",
+        handle: "@citizen_neo99",
+        verified: false,
+        text: "認証ハッシュまで一致してるってマジかよ…俺たちのタイムラインずっとAIに操作されてたのか！？拡散しろ！！ #シリウス疑惑"
+      },
+      {
+        user: "TechWatch JP",
+        handle: "@techwatch_jp",
+        verified: true,
+        text: "流出ファイルのハッシュ検証が完了。シリウスAI研究所の内部署名と完全一致。同社株価が時間外取引で急落しています。"
+      }
+    ]
   }
 ];
