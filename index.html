@@ -22,43 +22,29 @@
     </div>
   </header>
 
-  <!-- デスクトップ領域 -->
-  <main id="desktop">
-    <!-- アプリウィンドウ（共通） -->
-    <section id="app-window" class="window hidden">
-      <div id="window-header" class="window-header">
-        <div class="window-controls">
-          <button class="win-btn close" onclick="closeApp()" aria-label="閉じる"></button>
-          <button class="win-btn minimize" onclick="closeApp()" aria-label="最小化"></button>
-          <button class="win-btn maximize" onclick="toggleMaximize()" aria-label="最大化"></button>
-        </div>
-        <div id="window-title" class="window-title">Settings</div>
-        <div class="window-spacer"></div>
-      </div>
-      <div id="window-body" class="window-body"></div>
-    </section>
-  </main>
+  <!-- デスクトップ領域（ここに複数ウィンドウが生成される） -->
+  <main id="desktop"></main>
 
   <!-- 下部ドック -->
   <nav id="dock">
-    <button class="dock-item" onclick="openApp('sns')" title="Chatter">
+    <button class="dock-item" data-app="sns" onclick="openApp('sns')" title="Chatter">
       <span class="dock-icon">🌐</span>
       <span class="dock-label">Chatter</span>
     </button>
-    <button class="dock-item" onclick="openApp('terminal')" title="Terminal">
+    <button class="dock-item" data-app="terminal" onclick="openApp('terminal')" title="Terminal">
       <span class="dock-icon">💻</span>
       <span class="dock-label">Terminal</span>
     </button>
-    <button class="dock-item" onclick="openApp('darkweb')" title="OnionMarket">
+    <button class="dock-item" data-app="darkweb" onclick="openApp('darkweb')" title="OnionMarket">
       <span class="dock-icon">🧅</span>
       <span class="dock-label">Onion</span>
     </button>
-    <button class="dock-item" onclick="openApp('files')" title="Files">
+    <button class="dock-item" data-app="files" onclick="openApp('files')" title="Files">
       <span class="dock-icon">📁</span>
       <span class="dock-label">Files</span>
     </button>
     <div class="dock-divider"></div>
-    <button class="dock-item" onclick="openApp('settings')" title="Settings">
+    <button class="dock-item" data-app="settings" onclick="openApp('settings')" title="Settings">
       <span class="dock-icon">⚙️</span>
       <span class="dock-label">Settings</span>
     </button>
