@@ -3,11 +3,20 @@ const STORAGE_KEYS = {
   THEME: "shadow_os_theme"
 };
 
-const winEl = document.getElementById("app-window");
-const headerEl = document.getElementById("window-header");
-const titleEl = document.getElementById("window-title");
-const bodyEl = document.getElementById("window-body");
+const APP_META = {
+  sns: { title: "🌐 Chatter", name: "Chatter", icon: "🌐" },
+  terminal: { title: "💻 Terminal", name: "Terminal", icon: "💻" },
+  darkweb: { title: "🧅 OnionMarket", name: "OnionMarket", icon: "🧅" },
+  files: { title: "📁 Files", name: "Files", icon: "📁" },
+  settings: { title: "⚙️ Settings", name: "Settings", icon: "⚙️" }
+};
+
+const desktopEl = document.getElementById("desktop");
 const activeAppEl = document.getElementById("active-app-name");
+
+// 開いているウィンドウをアプリIDごとに管理
+const openWindows = {};
+let topZIndex = 20;
 
 /* --- 時計の更新 --- */
 function updateClock() {
@@ -38,50 +47,155 @@ function applyTheme(theme, save = true) {
   }
 }
 
-/* --- アプリ開閉 --- */
-function openApp(appId) {
-  winEl.classList.remove("hidden");
-
+/* --- アプリの中身HTMLを返す --- */
+function getAppContentHtml(appId) {
   if (appId === "settings") {
-    titleEl.textContent = "⚙️ Settings";
-    activeAppEl.textContent = "Settings";
-    bodyEl.innerHTML = renderSettingsApp();
-    bindWallpaperInput();
-    return;
+    return renderSettingsApp();
   }
-
   if (appId === "sns") {
-    titleEl.textContent = "🌐 Chatter";
-    activeAppEl.textContent = "Chatter";
-    bodyEl.innerHTML = renderChatterApp();
-    return;
+    return renderChatterApp();
   }
-
-  const placeholders = {
-    terminal: { title: "💻 Terminal", icon: "💻", name: "Terminal" },
-    darkweb: { title: "🧅 OnionMarket", icon: "🧅", name: "OnionMarket" },
-    files: { title: "📁 Files", icon: "📁", name: "Files" }
-  };
-
-  const app = placeholders[appId];
-  titleEl.textContent = app.title;
-  activeAppEl.textContent = app.name;
-  bodyEl.innerHTML = `
+  const meta = APP_META[appId];
+  return `
     <div class="placeholder-box">
-      <div class="big-icon">${app.icon}</div>
-      <p><strong>${app.name}</strong> は次のステップで実装します。</p>
+      <div class="big-icon">${meta.icon}</div>
+      <p><strong>${meta.name}</strong> は次のステップで実装します。</p>
     </div>
   `;
 }
 
-function closeApp() {
-  winEl.classList.add("hidden");
-  winEl.classList.remove("maximized");
-  activeAppEl.textContent = "Desktop";
+/* --- ウィンドウを最前面にフォーカス --- */
+function focusWindow(appId) {
+  const win = openWindows[appId];
+  if (!win) return;
+
+  Object.values(openWindows).forEach((w) => w.classList.remove("focused"));
+  topZIndex += 1;
+  win.style.zIndex = topZIndex;
+  win.classList.add("focused");
+  activeAppEl.textContent = APP_META[appId].name;
 }
 
-function toggleMaximize() {
-  winEl.classList.toggle("maximized");
+/* --- ドックの起動中ドット更新 --- */
+function updateDockIndicators() {
+  document.querySelectorAll(".dock-item").forEach((btn) => {
+    const id = btn.dataset.app;
+    if (openWindows[id]) {
+      btn.classList.add("open");
+    } else {
+      btn.classList.remove("open");
+    }
+  });
+}
+
+/* --- アプリを開く（複数同時起動対応） --- */
+function openApp(appId) {
+  const meta = APP_META[appId];
+  if (!meta) return;
+
+  // すでに開いている場合は中身を更新して最前面へ
+  if (openWindows[appId]) {
+    const body = openWindows[appId].querySelector(".window-body");
+    body.innerHTML = getAppContentHtml(appId);
+    if (appId === "settings") bindWallpaperInput();
+    focusWindow(appId);
+    return;
+  }
+
+  // 新しくウィンドウを生成（少しずつ位置をずらして重なりを見やすく）
+  const openCount = Object.keys(openWindows).length;
+  const win = document.createElement("section");
+  win.className = "window";
+  win.dataset.app = appId;
+
+  const baseLeft = Math.max(16, Math.min(window.innerWidth - 500, 60 + openCount * 42));
+  const baseTop = Math.max(46, Math.min(window.innerHeight - 480, 54 + openCount * 32));
+  win.style.left = `${baseLeft}px`;
+  win.style.top = `${baseTop}px`;
+
+  win.innerHTML = `
+    <div class="window-header">
+      <div class="window-controls">
+        <button class="win-btn close" onclick="closeApp('${appId}')" aria-label="閉じる"></button>
+        <button class="win-btn minimize" onclick="closeApp('${appId}')" aria-label="最小化"></button>
+        <button class="win-btn maximize" onclick="toggleMaximize('${appId}')" aria-label="最大化"></button>
+      </div>
+      <div class="window-title">${meta.title}</div>
+      <div class="window-spacer"></div>
+    </div>
+    <div class="window-body">${getAppContentHtml(appId)}</div>
+  `;
+
+  desktopEl.appendChild(win);
+  openWindows[appId] = win;
+
+  if (appId === "settings") {
+    bindWallpaperInput();
+  }
+
+  // ウィンドウタップで最前面へ
+  win.addEventListener("pointerdown", () => focusWindow(appId));
+
+  // ヘッダードラッグ移動を設定
+  setupWindowDrag(win);
+
+  updateDockIndicators();
+  focusWindow(appId);
+}
+
+/* --- アプリを閉じる --- */
+function closeApp(appId) {
+  const win = openWindows[appId];
+  if (!win) return;
+
+  win.remove();
+  delete openWindows[appId];
+  updateDockIndicators();
+
+  const remaining = Object.keys(openWindows);
+  if (remaining.length > 0) {
+    focusWindow(remaining[remaining.length - 1]);
+  } else {
+    activeAppEl.textContent = "Desktop";
+  }
+}
+
+/* --- 完全フルスクリーン切替 --- */
+function toggleMaximize(appId) {
+  const win = openWindows[appId];
+  if (!win) return;
+
+  win.classList.toggle("maximized");
+  focusWindow(appId);
+}
+
+/* --- ウィンドウごとのドラッグ移動 --- */
+function setupWindowDrag(win) {
+  const header = win.querySelector(".window-header");
+  let isDragging = false;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  header.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".window-controls") || win.classList.contains("maximized")) return;
+    isDragging = true;
+    const rect = win.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+    header.setPointerCapture(e.pointerId);
+  });
+
+  header.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    const nextX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - offsetX));
+    const nextY = Math.max(34, Math.min(window.innerHeight - 80, e.clientY - offsetY));
+    win.style.left = `${nextX}px`;
+    win.style.top = `${nextY}px`;
+  });
+
+  header.addEventListener("pointerup", () => {
+    isDragging = false;
+  });
 }
 
 /* --- 設定アプリの中身 --- */
@@ -168,35 +282,6 @@ function resetWallpaper() {
   const status = document.getElementById("wallpaper-status");
   if (status) status.textContent = "デフォルトの壁紙に戻しました。";
 }
-
-/* --- ウィンドウのドラッグ移動（マウス・iPadタッチ両対応） --- */
-let isDragging = false;
-let offsetX = 0;
-let offsetY = 0;
-
-headerEl.addEventListener("pointerdown", (e) => {
-  if (e.target.closest(".window-controls") || winEl.classList.contains("maximized")) return;
-  isDragging = true;
-  const rect = winEl.getBoundingClientRect();
-  winEl.style.transform = "none";
-  winEl.style.left = `${rect.left}px`;
-  winEl.style.top = `${rect.top}px`;
-  offsetX = e.clientX - rect.left;
-  offsetY = e.clientY - rect.top;
-  headerEl.setPointerCapture(e.pointerId);
-});
-
-headerEl.addEventListener("pointermove", (e) => {
-  if (!isDragging) return;
-  const nextX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - offsetX));
-  const nextY = Math.max(34, Math.min(window.innerHeight - 100, e.clientY - offsetY));
-  winEl.style.left = `${nextX}px`;
-  winEl.style.top = `${nextY}px`;
-});
-
-headerEl.addEventListener("pointerup", () => {
-  isDragging = false;
-});
 
 /* --- 初期化 --- */
 loadSavedSettings();
