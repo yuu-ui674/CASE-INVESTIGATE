@@ -115,11 +115,9 @@ function startTraceLoop() {
     const proxyOn = typeof terminalState !== "undefined" && terminalState.proxyActive;
 
     if (isRemote) {
-      // 接続中は毎秒 +1.5%（GhostProxy有効時は毎秒 +0.9%）
       const delta = proxyOn ? 0.45 : 0.75;
       addTrace(delta);
     } else if (traceState.level > 0) {
-      // ローカルに戻ると毎秒 -1.5% ずつ冷却
       reduceTrace(0.75);
     }
   }, 500);
@@ -189,24 +187,13 @@ function applyTheme(theme, save = true) {
 
 /* --- アプリの中身HTMLを返す --- */
 function getAppContentHtml(appId) {
-  if (appId === "settings") {
-    return renderSettingsApp();
-  }
-  if (appId === "sns") {
-    return renderChatterApp();
-  }
-  if (appId === "terminal") {
-    return renderTerminalApp();
-  }
-  if (appId === "files") {
-    return renderFilesApp();
-  }
-  if (appId === "darkweb") {
-    return renderMarketApp();
-  }
-  if (appId === "taskmanager") {
-    return renderTaskManagerApp();
-  }
+  if (appId === "settings") return renderSettingsApp();
+  if (appId === "sns") return renderChatterApp();
+  if (appId === "terminal") return renderTerminalApp();
+  if (appId === "files") return renderFilesApp();
+  if (appId === "darkweb") return renderMarketApp();
+  if (appId === "taskmanager") return renderTaskManagerApp();
+
   const meta = APP_META[appId];
   return `
     <div class="placeholder-box">
@@ -251,6 +238,9 @@ function openApp(appId) {
       const body = openWindows[appId].querySelector(".window-body");
       body.innerHTML = getAppContentHtml(appId);
       if (appId === "settings") bindWallpaperInput();
+      if (appId === "sns" && typeof initChatterScrollBehavior === "function") {
+        initChatterScrollBehavior();
+      }
     }
     focusWindow(appId);
     return;
@@ -277,20 +267,23 @@ function openApp(appId) {
       <div class="window-spacer"></div>
     </div>
     <div class="window-body">${getAppContentHtml(appId)}</div>
+    <div class="win-resize-handle win-resize-e" data-dir="e"></div>
+    <div class="win-resize-handle win-resize-s" data-dir="s"></div>
+    <div class="win-resize-handle win-resize-se" data-dir="se" title="ドラッグでサイズ変更"></div>
   `;
 
   desktopEl.appendChild(win);
   openWindows[appId] = win;
 
-  if (appId === "settings") {
-    bindWallpaperInput();
-  }
-  if (appId === "terminal") {
-    initTerminalEvents();
+  if (appId === "settings") bindWallpaperInput();
+  if (appId === "terminal") initTerminalEvents();
+  if (appId === "sns" && typeof initChatterScrollBehavior === "function") {
+    initChatterScrollBehavior();
   }
 
   win.addEventListener("pointerdown", () => focusWindow(appId));
   setupWindowDrag(win);
+  setupWindowResize(win);
 
   updateDockIndicators();
   focusWindow(appId);
@@ -356,6 +349,54 @@ function setupWindowDrag(win) {
 
   header.addEventListener("pointerup", () => {
     isDragging = false;
+  });
+}
+
+/* --- ウィンドウの自由リサイズ（右端・下端・右下角） --- */
+function setupWindowResize(win) {
+  const handles = win.querySelectorAll(".win-resize-handle");
+  const minW = 300;
+  const minH = 240;
+
+  handles.forEach((handle) => {
+    let isResizing = false;
+    let startX = 0;
+    let startY = 0;
+    let startW = 0;
+    let startH = 0;
+    const dir = handle.dataset.dir;
+
+    handle.addEventListener("pointerdown", (e) => {
+      if (win.classList.contains("maximized")) return;
+      e.stopPropagation();
+      isResizing = true;
+      const rect = win.getBoundingClientRect();
+      startX = e.clientX;
+      startY = e.clientY;
+      startW = rect.width;
+      startH = rect.height;
+      handle.setPointerCapture(e.pointerId);
+    });
+
+    handle.addEventListener("pointermove", (e) => {
+      if (!isResizing) return;
+      const rect = win.getBoundingClientRect();
+      const maxW = Math.max(minW, window.innerWidth - rect.left - 8);
+      const maxH = Math.max(minH, window.innerHeight - rect.top - 8);
+
+      if (dir === "e" || dir === "se") {
+        const nextW = Math.min(maxW, Math.max(minW, startW + (e.clientX - startX)));
+        win.style.width = `${nextW}px`;
+      }
+      if (dir === "s" || dir === "se") {
+        const nextH = Math.min(maxH, Math.max(minH, startH + (e.clientY - startY)));
+        win.style.height = `${nextH}px`;
+      }
+    });
+
+    handle.addEventListener("pointerup", () => {
+      isResizing = false;
+    });
   });
 }
 
