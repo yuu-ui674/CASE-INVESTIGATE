@@ -14,6 +14,48 @@ function escapeFilesHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* --- 購入済みツールを /home/user/bin に同期 --- */
+function syncInstalledToolsToFs() {
+  if (typeof getNode !== "function" || typeof getOwnedTools !== "function") return;
+  const userHome = getNode("localhost", "/home/user");
+  if (!userHome || userHome.type !== "dir") return;
+
+  if (!userHome.children.bin) {
+    userHome.children.bin = { type: "dir", children: {} };
+  }
+
+  const binDir = userHome.children.bin;
+  const ownedIds = getOwnedTools();
+  const allTools = typeof TOOLS_DATA !== "undefined" ? TOOLS_DATA : [];
+
+  // 未所持のツールファイルを掃除
+  for (const [name, child] of Object.entries(binDir.children)) {
+    if (child.toolId && !ownedIds.includes(child.toolId)) {
+      delete binDir.children[name];
+    }
+  }
+
+  // 所持ツールを .bin 実行ファイルとして配置
+  ownedIds.forEach((toolId) => {
+    const tool = allTools.find((t) => t.id === toolId);
+    if (!tool) return;
+    const fileName = `${tool.unlockCmd}.bin`;
+    binDir.children[fileName] = {
+      type: "file",
+      isExecutable: true,
+      toolId: tool.id,
+      content: [
+        `=== EXECUTABLE BINARY: ${fileName} ===`,
+        `プログラム名 : ${tool.name}`,
+        `コマンド     : ${tool.unlockCmd}`,
+        `使用ストレージ: ${tool.ssd} GB`,
+        `必要メモリ   : ${tool.ram} GB`,
+        `概要         : ${tool.desc}`
+      ].join("\n")
+    };
+  });
+}
+
 /* --- 親ディレクトリパスを取得 --- */
 function getParentPath(absPath) {
   if (!absPath || absPath === "/") return "/";
@@ -31,6 +73,7 @@ function formatAddressBar(absPath) {
 
 /* --- 指定ディレクトリへ移動 --- */
 function navigateFiles(targetPath, pushHistory = true) {
+  syncInstalledToolsToFs();
   const node = getNode("localhost", targetPath);
   if (!node || node.type !== "dir") return;
 
@@ -60,6 +103,7 @@ function filesGoUp() {
 
 /* --- ファイルを選択してプレビュー表示 --- */
 function selectFileItem(encodedPath) {
+  syncInstalledToolsToFs();
   const absPath = decodeURIComponent(encodedPath);
   const node = getNode("localhost", absPath);
   if (!node) return;
@@ -76,6 +120,14 @@ function selectFileItem(encodedPath) {
 /* --- 選択中のファイルを削除（Terminalのlocalhostと同期） --- */
 function deleteSelectedFile() {
   if (!filesState.selectedPath) return;
+
+  const selectedNode = getNode("localhost", filesState.selectedPath);
+  if (selectedNode && selectedNode.isExecutable) {
+    if (typeof showToast === "function") {
+      showToast("⚠️ インストール済みプログラムは削除できません");
+    }
+    return;
+  }
 
   const fileName = filesState.selectedPath.split("/").pop();
   if (!confirm(`「${fileName}」を完全に削除しますか？`)) return;
@@ -104,6 +156,7 @@ function getDownloadedFileNames() {
 
 /* --- Filesアプリが開いていれば中身を再描画 --- */
 function refreshFilesApp() {
+  syncInstalledToolsToFs();
   if (typeof openWindows === "undefined" || !openWindows.files) return;
   const body = openWindows.files.querySelector(".window-body");
   if (body) {
@@ -113,6 +166,8 @@ function refreshFilesApp() {
 
 /* --- Filesアプリ本体のHTML生成 --- */
 function renderFilesApp() {
+  syncInstalledToolsToFs();
+
   const currentNode = getNode("localhost", filesState.cwd);
   const entries = currentNode && currentNode.type === "dir"
     ? Object.entries(currentNode.children).sort((a, b) => {
@@ -126,6 +181,7 @@ function renderFilesApp() {
 
   const quickLinks = [
     { label: "📥 Downloads", path: "/home/user/downloads" },
+    { label: "⚙️ Tools (bin)", path: "/home/user/bin" },
     { label: "📝 Notes", path: "/home/user/notes" },
     { label: "🏠 Home", path: "/home/user" },
     { label: "💻 PC (/)", path: "/" }
@@ -149,8 +205,17 @@ function renderFilesApp() {
           const itemPath = (filesState.cwd === "/" ? "" : filesState.cwd) + "/" + name;
           const encoded = encodeURIComponent(itemPath);
           const isSelected = filesState.selectedPath === itemPath ? "selected" : "";
-          const icon = child.type === "dir" ? "📁" : "📄";
-          const typeLabel = child.type === "dir" ? "ファイル フォルダー" : "ファイル";
+
+          let icon = "📄";
+          let typeLabel = "ファイル";
+          if (child.type === "dir") {
+            icon = "📁";
+            typeLabel = "ファイル フォルダー";
+          } else if (child.isExecutable) {
+            const running = typeof isToolRunning === "function" && isToolRunning(child.toolId);
+            icon = "⚙️";
+            typeLabel = running ? "プログラム (実行中)" : "プログラム (停止中)";
+          }
 
           return `
             <div class="files-row ${isSelected}" onclick="selectFileItem('${encoded}')">
@@ -171,13 +236,30 @@ function renderFilesApp() {
     const selectedNode = getNode("localhost", filesState.selectedPath);
     if (selectedNode && selectedNode.type === "file") {
       const fileName = filesState.selectedPath.split("/").pop();
-      previewHtml = `
-        <div class="files-preview-header">
-          <span class="files-preview-title">📄 ${escapeFilesHtml(fileName)}</span>
-          <button class="btn btn-danger btn-sm" onclick="deleteSelectedFile()">🗑️ 削除</button>
-        </div>
-        <pre class="files-preview-content">${escapeFilesHtml(selectedNode.content)}</pre>
-      `;
+
+      if (selectedNode.isExecutable && selectedNode.toolId) {
+        const running = typeof isToolRunning === "function" && isToolRunning(selectedNode.toolId);
+        const statusBadge = running ? "🟢 実行中" : "⚪ 停止中";
+        const actionBtn = running
+          ? `<button class="btn btn-danger btn-sm" onclick="stopToolProcess('${selectedNode.toolId}')">⏹️ 停止</button>`
+          : `<button class="btn btn-primary btn-sm" onclick="startToolProcess('${selectedNode.toolId}')">▶️ 起動</button>`;
+
+        previewHtml = `
+          <div class="files-preview-header">
+            <span class="files-preview-title">⚙️ ${escapeFilesHtml(fileName)} (${statusBadge})</span>
+            ${actionBtn}
+          </div>
+          <pre class="files-preview-content">${escapeFilesHtml(selectedNode.content)}</pre>
+        `;
+      } else {
+        previewHtml = `
+          <div class="files-preview-header">
+            <span class="files-preview-title">📄 ${escapeFilesHtml(fileName)}</span>
+            <button class="btn btn-danger btn-sm" onclick="deleteSelectedFile()">🗑️ 削除</button>
+          </div>
+          <pre class="files-preview-content">${escapeFilesHtml(selectedNode.content)}</pre>
+        `;
+      }
     }
   }
 
