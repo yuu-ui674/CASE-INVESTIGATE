@@ -261,7 +261,11 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
-      const lockStatus = target.locked ? "🔒 LOCKED（crack で突破可能）" : "🔓 UNLOCKED（connect で接続可能）";
+            const lockStatus = target.locked
+        ? (target.requiredHash
+            ? "🔒 LOCKED（認証ハッシュが必要: crack [IP] [ハッシュ]）"
+            : "🔒 LOCKED（crack で突破可能）")
+        : "🔓 UNLOCKED（connect で接続可能）";
       const report = [
         `=== SCAN RESULT: ${ip} ===`,
         `ホスト名   : ${target.hostname}`,
@@ -274,13 +278,14 @@ const TERMINAL_COMMANDS = {
     }
   },
 
-  crack: {
-    usage: "crack [IP]",
-    desc: "サーバーのセキュリティを突破してロック解除",
+    crack: {
+    usage: "crack [IP] [ハッシュ]",
+    desc: "サーバーのセキュリティを突破（上位サーバーは認証ハッシュが必要）",
     run(args) {
       const ip = args[0];
+      const inputHash = (args[1] || "").trim();
       if (!ip) {
-        pushTermLog("使い方: crack [IPアドレス]", "error");
+        pushTermLog("使い方: crack [IPアドレス] [認証ハッシュ(必要時)]", "error");
         return;
       }
       const target = VIRTUAL_NETWORK[ip];
@@ -291,6 +296,25 @@ const TERMINAL_COMMANDS = {
       if (!target.locked) {
         pushTermLog(`${ip} はすでにロック解除されています。'connect ${ip}' で接続できます。`, "info");
         return;
+      }
+
+      // 認証ハッシュが必要な上位サーバーのチェック
+      if (target.requiredHash) {
+        if (!inputHash) {
+          pushTermLog(
+            `🔒 アクセス拒否: ${ip} は認証ハッシュによる保護がかかっています。\n関連データに記載された [認証ハッシュ] を確認し、\n'crack ${ip} [認証ハッシュ]' で実行してください。`,
+            "error"
+          );
+          return;
+        }
+        if (inputHash.toUpperCase() !== target.requiredHash.toUpperCase()) {
+          if (typeof addTrace === "function") addTrace(6);
+          pushTermLog(
+            `❌ 認証ハッシュが一致しません！(TRACE +6%)\n正しい [認証ハッシュ] を入力してください。`,
+            "error"
+          );
+          return;
+        }
       }
 
       target.locked = false;
@@ -306,9 +330,10 @@ const TERMINAL_COMMANDS = {
 
       const log = [
         `[${ip}] 脆弱性 (${target.security}) を攻撃中...`,
-        `認証バイパスに成功！ root 権限を取得しました。(TRACE +${traceGain}%)`,
+        target.requiredHash ? `🔑 認証ハッシュ照合成功！` : null,
+        `認証バイパスに成功！ ${target.user} 権限を取得しました。(TRACE +${traceGain}%)`,
         `→ 'connect ${ip}' でサーバーに侵入できます。`
-      ].join("\n");
+      ].filter(Boolean).join("\n");
       pushTermLog(log, "success");
     }
   },
