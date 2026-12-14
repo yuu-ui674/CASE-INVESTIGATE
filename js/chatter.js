@@ -6,6 +6,7 @@ const CHATTER_STORAGE_KEYS = {
 
 const chatterState = {
   activeTab: "timeline", // "timeline" | "dm"
+  selectedDmId: "quest_01",
   posts: [],
   initialized: false,
   attachPickerOpen: false,
