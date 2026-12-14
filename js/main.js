@@ -1,6 +1,7 @@
 const gameState = {
   day: 1,
   coin: 100,
+  buzz: 0,
   usedRam: 0,
   maxRam: 8,
   ownedTools: [],
@@ -11,6 +12,7 @@ function updateStatusUI() {
   document.getElementById("stat-day").textContent = gameState.day;
   document.getElementById("stat-coin").textContent = gameState.coin;
   document.getElementById("stat-ram").textContent = `${gameState.usedRam} / ${gameState.maxRam}`;
+  document.getElementById("stat-buzz").textContent = gameState.buzz;
 }
 
 function openApp(appName) {
@@ -19,9 +21,9 @@ function openApp(appName) {
   const body = document.getElementById("window-body");
 
   win.classList.remove("hidden");
-  if (appName === "mail") {
-    title.textContent = "📧 Mail Client";
-    body.innerHTML = renderMailApp();
+  if (appName === "sns") {
+    title.textContent = "🌐 Chatter (SNS & DM)";
+    body.innerHTML = renderSnsApp();
   } else if (appName === "darkweb") {
     title.textContent = "🧅 OnionMarket (Dark Web)";
     body.innerHTML = renderDarkWebApp();
