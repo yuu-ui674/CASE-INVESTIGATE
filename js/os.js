@@ -111,8 +111,8 @@ function startTraceLoop() {
     const proxyOn = typeof terminalState !== "undefined" && terminalState.proxyActive;
 
     if (isRemote) {
-      // 接続中は毎秒 +2.5%（GhostProxy有効時は毎秒 +0.8%）
-      const delta = proxyOn ? 0.4 : 1.25;
+      // 接続中は毎秒 +1.5%（GhostProxy有効時は毎秒 +0.9%）
+      const delta = proxyOn ? 0.45 : 0.75;
       addTrace(delta);
     } else if (traceState.level > 0) {
       // ローカルに戻ると毎秒 -1.5% ずつ冷却
