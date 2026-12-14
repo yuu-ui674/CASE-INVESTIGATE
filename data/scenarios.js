@@ -38,6 +38,7 @@ const DM_REQUESTS = [
     ],
     targetHandle: "@kuroda_lab",
     targetIp: "192.168.44.10",
+    targetFile: "sirius_project_x.dat",
     reward: 150
   }
 ];
