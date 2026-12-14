@@ -102,6 +102,9 @@ function refreshTimeline() {
   const newPosts = [generateRandomPost(), generateRandomPost()];
   chatterState.posts = [...newPosts, ...chatterState.posts].slice(0, 25);
   openApp("sns");
+  if (typeof boostProcessLoad === "function") {
+    boostProcessLoad("sns", 24, 0.4, 2600);
+  }
   showToast("新着ポストを2件読み込みました");
 }
 
@@ -113,6 +116,9 @@ function switchChatterTab(tab) {
     DM_REQUESTS.forEach(dm => dm.unread = false);
   }
   openApp("sns");
+  if (typeof boostProcessLoad === "function") {
+    boostProcessLoad("sns", 10, 0.1, 1400);
+  }
 }
 
 /* --- テキスト内のIPアドレスや@IDをタップコピー可能に変換 --- */
@@ -203,6 +209,10 @@ function submitQuestFile(questId, fileName) {
   if (!quest || quest.status !== "accepted") return;
 
   chatterState.attachPickerOpen = false;
+
+  if (typeof boostProcessLoad === "function") {
+    boostProcessLoad("sns", 20, 0.3, 2500);
+  }
 
   quest.messages.push({
     from: "me",
