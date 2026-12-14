@@ -64,7 +64,7 @@ function refreshMarketApp() {
   }
 }
 
-/* --- ツール購入処理（XMRとSSD空き容量のみ制限、RAMは制限なし） --- */
+/* --- ツール購入処理（XMRとSSD空き容量のみ制限、RAM空きがあれば自動常駐起動） --- */
 function buyTool(toolId) {
   const tool = TOOLS_DATA.find((t) => t.id === toolId);
   if (!tool) return;
@@ -94,8 +94,21 @@ function buyTool(toolId) {
   addWalletXmr(-tool.price);
   refreshMarketApp();
 
+  // RAMに空きがあれば自動で常駐起動
+  let autoStarted = false;
+  if (typeof startToolProcess === "function") {
+    autoStarted = startToolProcess(tool.id, true);
+  }
+  if (typeof refreshTaskManagerApp === "function") {
+    refreshTaskManagerApp();
+  }
+
   if (typeof showToast === "function") {
-    showToast(`🧅 ${tool.name} を導入！ '${tool.unlockCmd}' が解禁されました`);
+    if (autoStarted) {
+      showToast(`🧅 ${tool.name} を導入・起動！ '${tool.unlockCmd}' が使えます`);
+    } else {
+      showToast(`🧅 ${tool.name} を導入（RAM不足で停止中。taskmanager で起動してください）`);
+    }
   }
 }
 
