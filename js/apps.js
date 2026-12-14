@@ -1,15 +1,75 @@
-function renderMailApp() {
+let currentSnsTab = "dm"; // 最初はDMタブを開く
+
+function switchSnsTab(tab) {
+  currentSnsTab = tab;
+  openApp("sns");
+}
+
+function renderSnsApp() {
   const q = SCENARIOS_DATA[0];
-  return `
-    <div class="card">
-      <strong>From:</strong> ${q.sender}<br>
-      <strong>件名:</strong> ${q.subject}
-      <p style="margin-top:8px;">${q.body}</p>
-      <p style="margin-top:8px; color:#58a6ff;">
-        状態: ${q.completed ? "✅ 依頼完了（報酬受取済）" : "🕵️ 調査中"}
-      </p>
+  let content = `
+    <div class="tabs">
+      <button class="tab-btn ${currentSnsTab === 'timeline' ? 'active' : ''}" onclick="switchSnsTab('timeline')">🏠 タイムライン</button>
+      <button class="tab-btn ${currentSnsTab === 'dm' ? 'active' : ''}" onclick="switchSnsTab('dm')">✉️ DM (1件の依頼)</button>
     </div>
   `;
+
+  if (currentSnsTab === "timeline") {
+    content += TIMELINE_POSTS.map(p => `
+      <div class="card">
+        <span class="post-user">${p.user}</span> <span class="post-handle">${p.handle}</span>
+        <p style="margin-top:6px;">${p.text}</p>
+      </div>
+    `).join("");
+  } else {
+    content += `
+      <div class="card">
+        <span class="post-user">${q.clientName}</span> <span class="post-handle">${q.clientHandle}</span>
+        <p style="margin-top:8px;">${q.dmText}</p>
+    `;
+
+    if (!q.hacked) {
+      content += `<p style="margin-top:8px; color:#8b949e;">状態: まだデータを奪取していません</p>`;
+    } else if (!q.resolved) {
+      content += `
+        <div class="leak-box">
+          <strong>📁 入手済みデータ: ${q.secretFile}</strong><br>
+          <small>この機密データをどう扱いますか？</small><br>
+          <button class="action" onclick="resolveQuest('deliver')">依頼人に売る (+${q.reward} XMR)</button>
+          <button class="danger" onclick="resolveQuest('leak')">SNSにリークする (世論 +50 / 報酬なし)</button>
+        </div>
+      `;
+    } else {
+      content += `<p style="margin-top:8px; color:#3fb950;">✅ この案件は処理完了しました。</p>`;
+    }
+    content += `</div>`;
+  }
+  return content;
+}
+
+function resolveQuest(choice) {
+  const q = SCENARIOS_DATA[0];
+  if (q.resolved) return;
+  q.resolved = true;
+
+  if (choice === "deliver") {
+    gameState.coin += q.reward;
+    TIMELINE_POSTS.unshift({
+      user: "Kuroda_Dev",
+      handle: "@kuroda_lab",
+      text: "ふう、システムのメンテナンス完了。秘密は守り切ったぞ。"
+    });
+  } else if (choice === "leak") {
+    gameState.buzz += 50;
+    TIMELINE_POSTS.unshift({
+      user: "SHADOW_LEAKS (あなた)",
+      handle: "@anonymous_00",
+      text: q.leakPostText
+    });
+    currentSnsTab = "timeline"; // リークしたら自動でタイムラインへ移動
+  }
+  updateStatusUI();
+  openApp("sns");
 }
 
 function renderDarkWebApp() {
@@ -60,13 +120,11 @@ function handleCommand(cmd) {
   } else if (cmd === `scan ${q.targetIp}`) {
     if (!gameState.ownedTools.includes("scanner_v1")) {
       gameState.termLogs.push("<span style='color:#f85149;'>[ERROR] PortScanner v1.0 が必要です。OnionMarketで購入してください。</span>");
-    } else if (!q.completed) {
-      q.completed = true;
-      gameState.coin += q.reward;
-      gameState.termLogs.push(`<span style='color:#3fb950;'>[SUCCESS] 機密ファイル「${q.secretFile}」を発見！報酬 +${q.reward} XMR を獲得しました。</span>`);
-      updateStatusUI();
+    } else if (!q.hacked) {
+      q.hacked = true;
+      gameState.termLogs.push(`<span style='color:#3fb950;'>[SUCCESS] 機密ファイル「${q.secretFile}」を奪取しました！Chatter(SNS)のDMから処遇を決めてください。</span>`);
     } else {
-      gameState.termLogs.push("このターゲットはすでに調査完了しています。");
+      gameState.termLogs.push("このターゲットからはすでにデータを奪取済みです。");
     }
   } else {
     gameState.termLogs.push("不明なコマンドです。`help` と入力してください。");
