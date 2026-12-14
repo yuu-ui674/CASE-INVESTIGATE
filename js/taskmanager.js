@@ -14,6 +14,45 @@ const APP_RESOURCE_PROFILE = {
   taskmanager: { procName: "activity_monitor", ram: 0.3, baseCpu: 3 }
 };
 
+/* --- 一時的なCPU/RAMスパイク（瞬間負荷）管理 --- */
+const processLoadSpikes = [];
+
+function boostProcessLoad(procId, cpuDelta = 0, ramDelta = 0, durationMs = 2500) {
+  const expireAt = Date.now() + durationMs;
+  processLoadSpikes.push({ procId, cpuDelta, ramDelta, expireAt });
+  refreshTaskManagerApp();
+
+  setTimeout(() => {
+    pruneExpiredSpikes();
+    refreshTaskManagerApp();
+  }, durationMs + 50);
+}
+
+function pruneExpiredSpikes() {
+  const now = Date.now();
+  for (let i = processLoadSpikes.length - 1; i >= 0; i--) {
+    if (processLoadSpikes[i].expireAt <= now) {
+      processLoadSpikes.splice(i, 1);
+    }
+  }
+}
+
+function getProcessSpike(procId) {
+  pruneExpiredSpikes();
+  let cpu = 0;
+  let ram = 0;
+  for (const s of processLoadSpikes) {
+    if (s.procId === procId) {
+      cpu += s.cpuDelta;
+      ram += s.ramDelta;
+    }
+  }
+  return {
+    cpu,
+    ram: Math.round(ram * 10) / 10
+  };
+}
+
 /* --- 常駐起動中ツールIDの取得・保存 --- */
 function getActiveTools() {
   try {
@@ -46,13 +85,14 @@ function getRunningProcesses() {
 
   // 1. システムカーネルプロセス
   const sysJitter = Math.floor(Math.random() * 3);
+  const sysSpike = getProcessSpike("system_kernel");
   list.push({
     id: "system_kernel",
     kind: "system",
     name: "System (shadow_kerneld)",
     pid: 4,
-    ram: OS_BASE_RAM,
-    cpu: Math.max(1, Math.round((4 + sysJitter) * coreFactor)),
+    ram: Math.round((OS_BASE_RAM + sysSpike.ram) * 10) / 10,
+    cpu: Math.max(1, Math.round((4 + sysJitter + sysSpike.cpu) * coreFactor)),
     canKill: false,
     badge: "SYSTEM"
   });
@@ -66,14 +106,15 @@ function getRunningProcesses() {
     const prof = APP_RESOURCE_PROFILE[appId] || { procName: appId, ram: 0.5, baseCpu: 4 };
     const extraCpu = (appId === "terminal" && isRemote) ? 16 : 0;
     const jitter = Math.floor(Math.random() * 3) - 1;
+    const spike = getProcessSpike(appId);
 
     list.push({
       id: appId,
       kind: "app",
       name: `${meta.name} (${prof.procName})`,
       pid: 1024 + idx * 16,
-      ram: prof.ram,
-      cpu: Math.max(1, Math.round((prof.baseCpu + extraCpu + jitter) * coreFactor)),
+      ram: Math.round((prof.ram + spike.ram) * 10) / 10,
+      cpu: Math.max(1, Math.round((prof.baseCpu + extraCpu + jitter + spike.cpu) * coreFactor)),
       canKill: appId !== "taskmanager",
       badge: appId === "taskmanager" ? "監視中" : ""
     });
@@ -90,14 +131,15 @@ function getRunningProcesses() {
     if (toolId === "ghost_proxy" && proxyOn) baseCpu += 12;
     if (toolId === "scanner_pro" && isRemote) baseCpu += 8;
     const jitter = Math.floor(Math.random() * 4) - 1;
+    const spike = getProcessSpike(tool.id);
 
     list.push({
       id: tool.id,
       kind: "tool",
       name: `${tool.unlockCmd}.bin (${tool.name})`,
       pid: 4100 + idx * 24,
-      ram: tool.ram || 1.0,
-      cpu: Math.max(1, Math.round((baseCpu + jitter) * coreFactor)),
+      ram: Math.round(((tool.ram || 1.0) + spike.ram) * 10) / 10,
+      cpu: Math.max(1, Math.round((baseCpu + jitter + spike.cpu) * coreFactor)),
       canKill: true,
       badge: ""
     });
@@ -154,7 +196,7 @@ function startToolProcess(toolId, silent = false) {
 
   active.push(toolId);
   saveActiveTools(active);
-  refreshTaskManagerApp();
+  boostProcessLoad(toolId, 18, 0.2, 2000);
   if (typeof refreshFilesApp === "function") refreshFilesApp();
 
   if (!silent && typeof showToast === "function") {
@@ -211,7 +253,7 @@ function renderTaskManagerApp() {
 
   const processes = getRunningProcesses();
   const cpu = Math.min(99, Math.max(2, processes.reduce((s, p) => s + p.cpu, 0)));
-  const usedRam = Math.round(processes.reduce((s, p) => s + p.ram, 0) * 10) / 10;
+  const usedRam = Math.min(spec.ramMax, Math.round(processes.reduce((s, p) => s + p.ram, 0) * 10) / 10);
   const freeRam = Math.max(0, Math.round((spec.ramMax - usedRam) * 10) / 10);
   const ramPercent = Math.min(100, Math.round((usedRam / spec.ramMax) * 100));
 
