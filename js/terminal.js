@@ -3,6 +3,7 @@ const terminalState = {
   cwd: "/home/user",
   proxyActive: false,
   lastClearLogAt: 0,
+  isBusy: false,
   history: [],
   historyIndex: -1,
   logs: [
@@ -278,7 +279,7 @@ const TERMINAL_COMMANDS = {
     }
   },
 
-    crack: {
+  crack: {
     usage: "crack [IP] [ハッシュ]",
     desc: "サーバーのセキュリティを突破（上位サーバーは認証ハッシュが必要）",
     run(args) {
@@ -298,7 +299,6 @@ const TERMINAL_COMMANDS = {
         return;
       }
 
-      // 認証ハッシュが必要な上位サーバーのチェック
       if (target.requiredHash) {
         if (!inputHash) {
           pushTermLog(
@@ -421,6 +421,7 @@ const TERMINAL_COMMANDS = {
 
       pushTermLog(`⬇️ '${fileName}' をローカルの /home/user/downloads/ に回収しました！`, "success");
       if (typeof refreshFilesApp === "function") refreshFilesApp();
+      if (typeof refreshMarketApp === "function") refreshMarketApp();
       if (typeof showToast === "function") {
         showToast(`📁 ${fileName} をダウンロードしました`);
       }
@@ -533,9 +534,43 @@ const TERMINAL_COMMANDS = {
   }
 };
 
-/* --- コマンド実行処理 --- */
+/* --- 実際のコマンド振り分け処理 --- */
+function runParsedCommand(trimmed) {
+  const parts = trimmed.split(/\s+/);
+  const cmdName = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  const command = TERMINAL_COMMANDS[cmdName];
+  if (command) {
+    if (!isCommandUnlocked(command)) {
+      pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
+    } else if (
+      command.requiresTool &&
+      typeof isToolRunning === "function" &&
+      !isToolRunning(command.requiresTool)
+    ) {
+      const booted = typeof startToolProcess === "function" && startToolProcess(command.requiresTool, true);
+      if (booted) {
+        pushTermLog(`[SYSTEM] ${cmdName}.bin プロセスを起動しました。`, "system");
+        command.run(args);
+      } else {
+        pushTermLog(
+          `⚠️ ${cmdName}: メモリ不足のためプロセスを起動できません。\n'taskmanager' を実行して不要なプロセスを終了してください。`,
+          "error"
+        );
+      }
+    } else {
+      command.run(args);
+    }
+  } else {
+    pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
+  }
+}
+
+/* --- コマンド実行処理（スワップ遅延対応） --- */
 function executeTerminalCommand(rawInput) {
   if (typeof traceState !== "undefined" && traceState.isGameOver) return;
+  if (terminalState.isBusy) return;
 
   const trimmed = rawInput.trim();
   const isRemote = terminalState.host !== "localhost";
@@ -543,41 +578,30 @@ function executeTerminalCommand(rawInput) {
 
   pushTermLog(`${prompt} ${trimmed}`, isRemote ? "cmd-remote" : "cmd-local");
 
-  if (trimmed) {
-    terminalState.history.push(trimmed);
-    terminalState.historyIndex = terminalState.history.length;
-
-    const parts = trimmed.split(/\s+/);
-    const cmdName = parts[0].toLowerCase();
-    const args = parts.slice(1);
-
-    const command = TERMINAL_COMMANDS[cmdName];
-    if (command) {
-      if (!isCommandUnlocked(command)) {
-        pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
-      } else if (
-        command.requiresTool &&
-        typeof isToolRunning === "function" &&
-        !isToolRunning(command.requiresTool)
-      ) {
-        const booted = typeof startToolProcess === "function" && startToolProcess(command.requiresTool, true);
-        if (booted) {
-          pushTermLog(`[SYSTEM] ${cmdName}.bin プロセスを起動しました。`, "system");
-          command.run(args);
-        } else {
-          pushTermLog(
-            `⚠️ ${cmdName}: メモリ不足のためプロセスを起動できません。\n'taskmanager' を実行して不要なプロセスを終了してください。`,
-            "error"
-          );
-        }
-      } else {
-        command.run(args);
-      }
-    } else {
-      pushTermLog(`${cmdName}: コマンドが見つかりません ('help' で一覧を確認)`, "error");
-    }
+  if (!trimmed) {
+    updateTerminalView();
+    return;
   }
 
+  terminalState.history.push(trimmed);
+  terminalState.historyIndex = terminalState.history.length;
+
+  const lagMs = typeof getSystemLagMs === "function" ? getSystemLagMs() : 0;
+  if (lagMs > 0) {
+    terminalState.isBusy = true;
+    pushTermLog(`[SWAP] メモリ不足により処理が遅延しています... (${(lagMs / 1000).toFixed(1)}s)`, "system");
+    updateTerminalView();
+
+    setTimeout(() => {
+      terminalState.isBusy = false;
+      if (typeof traceState !== "undefined" && traceState.isGameOver) return;
+      runParsedCommand(trimmed);
+      updateTerminalView();
+    }, lagMs);
+    return;
+  }
+
+  runParsedCommand(trimmed);
   updateTerminalView();
 }
 
