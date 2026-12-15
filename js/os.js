@@ -8,7 +8,9 @@ const STORAGE_KEYS = {
   COMPLETED_QUESTS: "shadow_os_completed_quests",
   LEAKED_FILES: "shadow_os_leaked_files",
   PUBLIC_IMPACT: "shadow_os_public_impact",
-  DOWNLOADS: "shadow_os_downloads"
+  DOWNLOADS: "shadow_os_downloads",
+  SOLD_FILES: "shadow_os_sold_files",
+  TOTAL_EARNED: "shadow_os_total_earned_xmr"
 };
 
 const APP_META = {
@@ -54,7 +56,7 @@ function addWalletXmr(amount) {
 /* --- 全セーブデータ初期化（最初からやり直す） --- */
 function resetAllSaveData(askConfirm = true) {
   if (askConfirm) {
-    const ok = confirm("XMR残高・購入ツール・ダウンロードファイル・依頼の進行状況をすべて初期化して最初からやり直しますか？");
+    const ok = confirm("XMR残高・購入ツール・ハードウェア増設・ダウンロードファイル・売却履歴をすべて初期化して最初からやり直しますか？");
     if (!ok) return;
   }
 
@@ -124,31 +126,48 @@ function startTraceLoop() {
   }, 500);
 }
 
-/* --- Activity Monitor のリアルタイム更新ループ（1.5秒ごと） --- */
+/* --- Activity Monitor ＆ メモリ圧迫監視ループ（1.5秒ごと） --- */
 function startMonitorLoop() {
   setInterval(() => {
     if (traceState.isGameOver) return;
+    if (typeof checkMemoryPressure === "function") {
+      checkMemoryPressure();
+    }
     if (openWindows.taskmanager && typeof refreshTaskManagerApp === "function") {
       refreshTaskManagerApp();
     }
   }, 1500);
 }
 
-/* --- ゲームオーバー（逆探知100%到達） --- */
+/* --- ゲームオーバー（逆探知100%到達・逮捕バッドエンディング） --- */
 function triggerGameOver() {
   if (traceState.isGameOver) return;
   traceState.isGameOver = true;
+
+  const xmr = getWalletXmr();
+  const soldCount = typeof getSoldFiles === "function" ? getSoldFiles().length : 0;
+  const totalEarned = typeof getTotalEarnedXmr === "function" ? getTotalEarnedXmr() : 0;
 
   const overlay = document.createElement("div");
   overlay.id = "gameover-overlay";
   overlay.innerHTML = `
     <div class="gameover-box">
-      <div class="gameover-badge">CRITICAL ALERT // 100% TRACED</div>
+      <div class="gameover-badge">BAD ENDING // 100% TRACED</div>
       <h1 class="gameover-title">⚠️ CONNECTION TRACED</h1>
       <p class="gameover-desc">
         発信源の物理IPが特定されました。<br>
-        サイバー犯罪対策室により SHADOW_OS は強制ロックされました。
+        サイバー犯罪対策室により SHADOW_OS は強制ロックされ、全資産が押収されました。
       </p>
+      <div class="ending-stats" style="margin: 16px 0;">
+        <div class="ending-stat">
+          <span>💰 闇市場 売却データ</span>
+          <strong>${soldCount} 件</strong>
+        </div>
+        <div class="ending-stat">
+          <span>🕶️ 累計稼ぎ / 押収残高</span>
+          <strong>${totalEarned} / ${xmr} XMR</strong>
+        </div>
+      </div>
       <button class="btn btn-danger gameover-btn" onclick="resetAllSaveData(false)">
         🔄 最初からやり直す
       </button>
@@ -157,67 +176,9 @@ function triggerGameOver() {
   document.body.appendChild(overlay);
 }
 
-/* --- マルチエンディング判定＆リザルト表示（全3案件決着時） --- */
+/* --- ストーリーエンディングは廃止（サンドボックス型へ移行） --- */
 function triggerEnding() {
-  if (traceState.isGameOver || document.getElementById("ending-overlay")) return;
-
-  const impact = typeof getPublicImpact === "function" ? getPublicImpact() : 0;
-  const xmr = getWalletXmr();
-  const leakedCount = typeof DM_REQUESTS !== "undefined"
-    ? DM_REQUESTS.filter((q) => q.status === "leaked").length
-    : 0;
-
-  let routeClass = "ending-neutral";
-  let badge = "ENDING 03 // DOUBLE AGENT";
-  let title = "🎭 灰色の二重スパイ";
-  let desc =
-    "闇のブローカーに情報を売りつつ、要所では世論へ真実をリークした。<br>" +
-    "どの組織にも属さず、情報そのものを操る伝説の影として生き残った。";
-
-  if (impact >= 70 || leakedCount >= 2) {
-    routeClass = "ending-revolution";
-    badge = "ENDING 01 // TRUTH REVEALED";
-    title = "🔥 革命の内部告発者";
-    desc =
-      "莫大な報酬を蹴り、すべての機密と認証ハッシュを世論へ解き放った。<br>" +
-      "巨大組織『VOID』は崩壊し、市民は監視社会からの解放を勝ち取った。";
-  } else if (leakedCount === 0) {
-    routeClass = "ending-syndicate";
-    badge = "ENDING 02 // SHADOW ARCHITECT";
-    title = "👑 闇のシンジケート幹部";
-    desc =
-      "すべての契約を冷徹に完遂し、莫大なXMRと闇社会の信頼を手に入れた。<br>" +
-      "あなたは『VOID』の新たな設計者（アーキテクト）として世界を裏から支配する。";
-  }
-
-  const overlay = document.createElement("div");
-  overlay.id = "ending-overlay";
-  overlay.innerHTML = `
-    <div class="ending-box ${routeClass}">
-      <div class="ending-badge">${badge}</div>
-      <h1 class="ending-title">${title}</h1>
-      <p class="ending-desc">${desc}</p>
-      <div class="ending-stats">
-        <div class="ending-stat">
-          <span>🕶️ 最終ウォレット</span>
-          <strong>${xmr} XMR</strong>
-        </div>
-        <div class="ending-stat">
-          <span>📈 世論・影響力</span>
-          <strong>${impact}%</strong>
-        </div>
-      </div>
-      <div class="ending-actions">
-        <button class="btn btn-secondary" onclick="document.getElementById('ending-overlay').remove()">
-          💻 デスクトップに戻る
-        </button>
-        <button class="btn btn-primary" onclick="resetAllSaveData(false)">
-          🔄 別ルートでやり直す
-        </button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
+  // 何もしない（互換性維持のため関数名のみ残置）
 }
 
 /* --- 時計の更新 --- */
@@ -352,6 +313,9 @@ function openApp(appId) {
   updateDockIndicators();
   focusWindow(appId);
 
+  if (typeof checkMemoryPressure === "function") {
+    checkMemoryPressure();
+  }
   if (appId !== "taskmanager" && typeof refreshTaskManagerApp === "function") {
     refreshTaskManagerApp();
   }
@@ -496,7 +460,7 @@ function renderSettingsApp() {
 
     <div class="setting-section">
       <h3>🗑️ セーブデータ管理</h3>
-      <p class="setting-desc">XMR残高・購入済みツール・ダウンロードファイル・依頼の進行状況をすべてリセットします。</p>
+      <p class="setting-desc">XMR残高・購入済みツール・パーツ増設・ダウンロードファイル・売却履歴をすべてリセットします。</p>
       <div class="btn-row">
         <button class="btn btn-danger" onclick="resetAllSaveData(true)">
           🔄 最初からやり直す（全データ初期化）
